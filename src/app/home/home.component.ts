@@ -1,6 +1,5 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
 import { Auth, user } from '@angular/fire/auth';
 import {
   startOfMonth,
@@ -16,23 +15,30 @@ import {
 } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { UnavailabilityService } from '../core/services/unavailability.service';
+import { GroupService } from '../core/services/group.service';
+import { PageHeaderComponent } from '../layout/page-header.component';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink],
+  imports: [PageHeaderComponent],
   templateUrl: './home.component.html',
   styleUrl: './home.component.css',
   standalone: true,
 })
 export class HomeComponent {
   groupId = input.required<string>();
+  groupName = signal('');
 
   private auth = inject(Auth);
   private unavailabilityService = inject(UnavailabilityService);
+  private groupService = inject(GroupService);
   private currentUser = toSignal(user(this.auth), { initialValue: undefined });
 
   currentMonth = signal(new Date());
-  monthLabel = computed(() => format(this.currentMonth(), 'MMMM yyyy', { locale: fr }));
+  monthLabel = computed(() => {
+    const label = format(this.currentMonth(), 'MMMM yyyy', { locale: fr });
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  });
 
   private unavailableDates = signal<Set<string>>(new Set());
 
@@ -46,6 +52,11 @@ export class HomeComponent {
       this.unavailabilityService
         .getUnavailableDatesForUser(groupId, uid)
         .then((dates) => this.unavailableDates.set(new Set(dates)));
+    });
+
+    effect(() => {
+      const groupId = this.groupId();
+      this.groupService.getGroup(groupId).then((group) => this.groupName.set(group.name));
     });
   }
 

@@ -1,3 +1,42 @@
-/* You can add global styles to this file, and also import other style files */
-
 @import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Jost', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Cormorant Garamond', ui-serif, Georgia, serif;
+
+  --color-paper: #f4f2ed;
+  --color-sidebar: #ecebe5;
+  --color-card: #fdfcfa;
+  --color-ink: #1f1e1c;
+  --color-muted: #8a8780;
+  --color-line: #e3e0d8;
+  --color-accent: #4f8a9b;
+  --color-focus: #2f5bd3;
+  --color-danger: #b4453a;
+}
+
+html,
+body {
+  @apply bg-paper font-sans text-ink antialiased;
+}
+
+/* Shared page building blocks */
+.card {
+  @apply rounded-2xl border border-line bg-card shadow-[0_1px_3px_rgba(31,30,28,0.06)];
+}
+
+.label-caps {
+  @apply text-xs font-medium tracking-[0.18em] text-muted uppercase;
+}
+
+.field {
+  @apply w-full border-0 border-b border-line bg-transparent px-0 py-2 text-lg outline-none transition-colors focus:border-accent;
+}
+
+.btn-primary {
+  @apply rounded-full bg-ink px-5 py-2 text-sm font-medium text-paper transition hover:bg-ink/85 disabled:opacity-50;
+}
+
+.error {
+  @apply text-sm text-danger;
+}

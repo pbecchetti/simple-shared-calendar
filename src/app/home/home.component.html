@@ -1,16 +1,21 @@
-<a routerLink="/" class="back-link">← Retour aux groupes</a>
-
-<h1 class="mb-3 text-3xl font-bold tracking-tight text-heading md:text-4xl lg:text-5xl text-center">
-  Bienvenue dans votre calendrier partagé
-</h1>
-
-<div class="header">
-  <button (click)="prevMonth()">←</button>
-  <h2>{{ monthLabel() }}</h2>
-  <button (click)="nextMonth()">→</button>
-</div>
+<app-page-header
+  [title]="groupName() || 'Calendrier'"
+  subtitle="Clique sur un jour pour te marquer indisponible"
+/>
 
 <div class="calendar">
+  <div class="month-bar">
+    <h2 class="month-label">{{ monthLabel() }}</h2>
+    <div class="flex items-center gap-2">
+      <button type="button" class="month-nav" (click)="prevMonth()" aria-label="Mois précédent">
+        ‹
+      </button>
+      <button type="button" class="month-nav" (click)="nextMonth()" aria-label="Mois suivant">
+        ›
+      </button>
+    </div>
+  </div>
+
   <div class="weekdays">
     <div class="weekday">Lun</div>
     <div class="weekday">Mar</div>
@@ -27,6 +32,7 @@
         class="cell"
         [class.other-month]="!day.isCurrentMonth"
         [class.unavailable]="day.isUnavailable"
+        [class.today]="day.isToday"
         role="button"
         tabindex="0"
         (click)="onDayClick(day.dateStr)"
@@ -34,6 +40,9 @@
         (keydown.space)="$event.preventDefault(); onDayClick(day.dateStr)"
       >
         <span class="day-number">{{ day.dayNumber }}</span>
+        @if (day.isUnavailable) {
+          <span class="day-tag">Indispo</span>
+        }
       </div>
     }
   </div>
