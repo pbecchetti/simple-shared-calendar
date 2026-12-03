@@ -18,13 +18,22 @@
   <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
     @for (group of store.groups(); track group.id) {
       <li class="card flex min-h-32 flex-col p-5">
-        <a
-          [routerLink]="['/group', group.id]"
-          [title]="group.name"
-          class="truncate border-b border-line pb-2 font-medium tracking-[0.12em] uppercase transition-colors hover:text-accent"
-        >
-          {{ group.name }}
-        </a>
+        <div class="flex items-center gap-2 border-b border-line pb-2">
+          <a
+            [routerLink]="['/group', group.id]"
+            [title]="group.name"
+            class="min-w-0 truncate font-medium tracking-[0.12em] uppercase transition-colors hover:text-accent"
+          >
+            {{ group.name }}
+          </a>
+          @if (isAdmin(group)) {
+            <span
+              class="ml-auto shrink-0 rounded-full bg-accent/10 px-2 py-0.5 text-[0.65rem] font-medium tracking-[0.12em] text-accent uppercase"
+            >
+              Admin
+            </span>
+          }
+        </div>
 
         <div class="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-3">
           <div class="flex shrink-0 items-center gap-2">

@@ -11,6 +11,15 @@ service cloud.firestore {
         request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds;
     }
 
+    // Groups created before roles existed have no adminIds: their first member is the admin.
+    function adminsOf(group) {
+      return group.get('adminIds', [group.memberIds[0]]);
+    }
+
+    function isAdminOf(group) {
+      return isSignedIn() && request.auth.uid in adminsOf(group);
+    }
+
     match /users/{userId} {
       allow read: if isSignedIn();
       allow write: if isSignedIn() && request.auth.uid == userId;
@@ -18,10 +27,24 @@ service cloud.firestore {
 
     match /groups/{groupId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn() && request.auth.uid in request.resource.data.memberIds;
-      allow update: if isSignedIn() &&
-        (request.auth.uid in resource.data.memberIds ||
-         request.auth.uid in request.resource.data.memberIds);
+
+      // The creator is the only member and the only admin.
+      allow create: if isSignedIn() &&
+        request.resource.data.memberIds == [request.auth.uid] &&
+        request.resource.data.adminIds == [request.auth.uid];
+
+      // Admins can change the group, as long as every admin stays a member
+      // and at least one admin remains.
+      // Anyone else may only add themselves to memberIds (joining with the code).
+      allow update: if isAdminOf(resource.data) &&
+          adminsOf(request.resource.data).size() > 0 &&
+          request.resource.data.memberIds.hasAll(adminsOf(request.resource.data))
+        || isSignedIn() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds']) &&
+          request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
+          request.resource.data.memberIds.removeAll(resource.data.memberIds)
+            .hasOnly([request.auth.uid]);
+
       allow delete: if false;
 
       match /unavailabilities/{docId} {

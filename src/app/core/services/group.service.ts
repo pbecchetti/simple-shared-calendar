@@ -3,6 +3,7 @@ import {
   arrayUnion,
   collection,
   doc,
+  DocumentData,
   getDocFromServer,
   getDocsFromServer,
   query,
@@ -16,6 +17,27 @@ export interface Group {
   name: string;
   joinCode: string;
   unavailabilityThreshold: number;
+  memberIds: string[];
+  /** Users who manage the group. Groups created before roles existed fall back to their first member. */
+  adminIds: string[];
+}
+
+export function toGroup(id: string, data: DocumentData | undefined): Group {
+  const memberIds = (data?.['memberIds'] as string[] | undefined) ?? [];
+  const adminIds =
+    (data?.['adminIds'] as string[] | undefined) ?? (memberIds[0] ? [memberIds[0]] : []);
+  return {
+    id,
+    name: (data?.['name'] as string | undefined) ?? id,
+    joinCode: (data?.['joinCode'] as string | undefined) ?? '',
+    unavailabilityThreshold: (data?.['unavailabilityThreshold'] as number | undefined) ?? 1,
+    memberIds,
+    adminIds,
+  };
+}
+
+export function isGroupAdmin(group: Group, userId: string | undefined): boolean {
+  return !!userId && group.adminIds.includes(userId);
 }
 
 function generateJoinCode(): string {
@@ -36,6 +58,7 @@ export class GroupService {
     batch.set(groupRef, {
       name,
       memberIds: [userId],
+      adminIds: [userId],
       joinCode: generateJoinCode(),
       unavailabilityThreshold,
     });
@@ -69,12 +92,7 @@ export class GroupService {
 
   async getGroup(groupId: string): Promise<Group> {
     const snap = await getDocFromServer(doc(firestore, 'groups', groupId));
-    return {
-      id: groupId,
-      name: (snap.data()?.['name'] as string) ?? groupId,
-      joinCode: (snap.data()?.['joinCode'] as string) ?? '',
-      unavailabilityThreshold: (snap.data()?.['unavailabilityThreshold'] as number) ?? 1,
-    };
+    return toGroup(groupId, snap.data());
   }
 
   async getUserGroups(userId: string): Promise<Group[]> {
@@ -84,12 +102,7 @@ export class GroupService {
     return Promise.all(
       groupIds.map(async (id) => {
         const snap = await getDocFromServer(doc(firestore, 'groups', id));
-        return {
-          id,
-          name: (snap.data()?.['name'] as string) ?? id,
-          joinCode: (snap.data()?.['joinCode'] as string) ?? '',
-          unavailabilityThreshold: (snap.data()?.['unavailabilityThreshold'] as number) ?? 1,
-        };
+        return toGroup(id, snap.data());
       }),
     );
   }
