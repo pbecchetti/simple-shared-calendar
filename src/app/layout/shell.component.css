@@ -1,0 +1,18 @@
+@reference '../../styles.css';
+
+.nav-item {
+  @apply my-0.5 flex items-center gap-3 rounded-xl border-2 border-transparent px-3 py-2 text-[1.05rem] transition-colors hover:bg-black/[0.04];
+}
+
+.nav-active {
+  @apply border-focus bg-white text-ink hover:bg-white;
+}
+
+.nav-icon {
+  @apply h-5 w-5 shrink-0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

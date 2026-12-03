@@ -67,6 +67,16 @@ export class GroupService {
     return groupDoc.id;
   }
 
+  async getGroup(groupId: string): Promise<Group> {
+    const snap = await getDocFromServer(doc(firestore, 'groups', groupId));
+    return {
+      id: groupId,
+      name: (snap.data()?.['name'] as string) ?? groupId,
+      joinCode: (snap.data()?.['joinCode'] as string) ?? '',
+      unavailabilityThreshold: (snap.data()?.['unavailabilityThreshold'] as number) ?? 1,
+    };
+  }
+
   async getUserGroups(userId: string): Promise<Group[]> {
     const userSnap = await getDocFromServer(doc(firestore, 'users', userId));
     const groupIds = (userSnap.data()?.['groupIds'] as string[]) ?? [];

@@ -1,85 +1,76 @@
-.back-link {
-  display: inline-block;
-  margin: 16px 0 0 16px;
-  color: #555;
-  text-decoration: none;
-  font-size: 0.95rem;
-}
+@reference '../../styles.css';
 
-.back-link:hover {
-  text-decoration: underline;
-}
-
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 30%;
-  margin: auto;
-  padding: 30px;
-  font-size: 1.5rem;
+.month-nav {
+  @apply flex h-9 w-9 items-center justify-center rounded-full border border-line bg-card font-serif text-xl leading-none text-muted transition hover:border-accent hover:text-accent;
 }
 
 .calendar {
-  max-width: 700px;
-  margin: 0 auto;
+  max-width: 56rem;
+}
+
+.month-bar {
+  @apply mb-4 flex items-center justify-between border-b border-line pb-3;
+}
+
+.month-label {
+  @apply font-serif text-2xl;
 }
 
 .weekdays,
 .grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.5rem;
 }
 
 .weekdays {
-  margin-bottom: 4px;
+  margin-bottom: 0.5rem;
 }
 
 .weekday {
-  text-align: center;
-  font-weight: 600;
-  font-size: 0.85rem;
-  color: #666;
-  padding: 8px 0;
-}
-
-.grid {
-  gap: 4px;
+  @apply px-3 text-[0.7rem] font-medium tracking-[0.18em] text-muted uppercase;
 }
 
 .cell {
-  position: relative;
-  aspect-ratio: 1;
-  border: 1px solid #e0e0e0;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.cell.other-month {
-  opacity: 0.35;
-}
-
-.day-number {
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  font-size: 0.75rem;
-  color: #333;
+  @apply relative flex min-h-16 cursor-pointer flex-col rounded-xl border border-line bg-card p-2.5 shadow-[0_1px_3px_rgba(31,30,28,0.06)] transition;
 }
 
 .cell:hover {
-  background-color: #f5f5f5;
+  @apply -translate-y-0.5 shadow-md;
+}
+
+.cell:focus-visible {
+  @apply outline-2 outline-offset-2 outline-focus;
+}
+
+.cell.other-month {
+  @apply opacity-40;
+}
+
+.day-number {
+  @apply ml-auto font-serif text-2xl leading-none;
+}
+
+.day-tag {
+  @apply mt-auto text-[0.65rem] tracking-[0.14em] uppercase;
+}
+
+.cell.today {
+  @apply border-accent/40 shadow-md;
+}
+
+.cell.today .day-number {
+  @apply text-accent;
 }
 
 .cell.unavailable {
-  background-color: firebrick;
-  border-color: firebrick;
+  @apply border-danger bg-danger text-white;
 }
 
 .cell.unavailable .day-number {
-  color: #fff;
+  @apply text-white;
 }
 
 .cell.unavailable:hover {
-  background-color: #b52a3a;
+  @apply bg-danger/90;
 }

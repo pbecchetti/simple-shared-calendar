@@ -1,9 +1,28 @@
-@if (currentUser(); as user) {
-  <p>Connecté en tant que {{ user.displayName }}</p>
-  <button (click)="logout()">Se déconnecter</button>
-} @else {
-  <button (click)="login()">Se connecter avec Google</button>
-  @if (loginError) {
-    <p class="error">{{ loginError }}</p>
-  }
-}
+<div class="flex min-h-screen items-center justify-center bg-paper p-6">
+  <div class="card w-full max-w-md overflow-hidden">
+    <img src="banner.svg" alt="" class="h-36 w-full object-cover" />
+    <div class="space-y-6 p-8">
+      <div>
+        <p class="mb-2 text-sm font-medium tracking-[0.14em] text-accent uppercase">
+          Calendrier partagé
+        </p>
+        <h1 class="text-3xl font-semibold tracking-tight">Bienvenue</h1>
+        <p class="mt-2 font-serif text-lg text-muted italic">
+          Trouvez les jours où tout le monde est disponible
+        </p>
+      </div>
+
+      @if (currentUser(); as user) {
+        <p>Connecté en tant que {{ user.displayName }}</p>
+        <button type="button" class="btn-primary" (click)="logout()">Se déconnecter</button>
+      } @else {
+        <button type="button" class="btn-primary" (click)="login()">
+          Se connecter avec Google
+        </button>
+        @if (loginError) {
+          <p class="error">{{ loginError }}</p>
+        }
+      }
+    </div>
+  </div>
+</div>
