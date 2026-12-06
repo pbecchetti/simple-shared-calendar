@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Auth, user } from '@angular/fire/auth';
+import { RouterLink } from '@angular/router';
 import {
   startOfMonth,
   endOfMonth,
@@ -12,12 +13,21 @@ import {
   format,
   isSameMonth,
   isToday,
+  parseISO,
 } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { UnavailabilityService } from '../core/services/unavailability.service';
-import { GroupService } from '../core/services/group.service';
-import { RouterLink } from '@angular/router';
+import { Group, GroupService, isGroupAdmin } from '../core/services/group.service';
+import { UserService } from '../core/services/user.service';
 import { PageHeaderComponent } from '../layout/page-header.component';
+import { dayStatus, unavailableMembersByDay } from './group-availability';
+
+/** mine: each member edits their own days · group: admins see everyone's unavailabilities */
+type CalendarMode = 'mine' | 'group';
+
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 @Component({
   selector: 'app-home',
@@ -28,26 +38,89 @@ import { PageHeaderComponent } from '../layout/page-header.component';
 })
 export class HomeComponent {
   groupId = input.required<string>();
-  groupName = signal('');
-  private adminIds = signal<string[]>([]);
 
   private auth = inject(Auth);
   private unavailabilityService = inject(UnavailabilityService);
   private groupService = inject(GroupService);
+  private userService = inject(UserService);
   private currentUser = toSignal(user(this.auth), { initialValue: undefined });
 
+  private group = signal<Group | null>(null);
+  groupName = computed(() => this.group()?.name ?? '');
   isAdmin = computed(() => {
-    const uid = this.currentUser()?.uid;
-    return !!uid && this.adminIds().includes(uid);
+    const group = this.group();
+    return !!group && isGroupAdmin(group, this.currentUser()?.uid);
   });
+
+  private selectedMode = signal<CalendarMode>('mine');
+  /** Plain members always stay on their own calendar. */
+  mode = computed<CalendarMode>(() => (this.isAdmin() ? this.selectedMode() : 'mine'));
 
   currentMonth = signal(new Date());
-  monthLabel = computed(() => {
-    const label = format(this.currentMonth(), 'MMMM yyyy', { locale: fr });
-    return label.charAt(0).toUpperCase() + label.slice(1);
+  monthLabel = computed(() => capitalize(format(this.currentMonth(), 'MMMM yyyy', { locale: fr })));
+  private gridStart = computed(() =>
+    startOfWeek(startOfMonth(this.currentMonth()), { weekStartsOn: 1 }),
+  );
+  private gridEnd = computed(() => endOfWeek(endOfMonth(this.currentMonth()), { weekStartsOn: 1 }));
+
+  private myUnavailableDates = signal<Set<string>>(new Set());
+  private groupUnavailability = signal<Map<string, string[]>>(new Map());
+  private memberNames = signal<Map<string, string>>(new Map());
+  groupLoading = signal(false);
+  selectedDate = signal<string | null>(null);
+
+  memberCount = computed(() => this.group()?.memberIds.length ?? 0);
+  threshold = computed(() => this.group()?.unavailabilityThreshold ?? 1);
+
+  subtitle = computed(() =>
+    this.mode() === 'group'
+      ? 'Clique sur un jour pour voir qui est indisponible'
+      : 'Clique sur un jour pour te marquer indisponible',
+  );
+
+  daysInGrid = computed(() => {
+    const myDates = this.myUnavailableDates();
+    const groupDays = this.groupUnavailability();
+    const threshold = this.threshold();
+
+    const days = [];
+    for (let day = this.gridStart(); day <= this.gridEnd(); day = addDays(day, 1)) {
+      const dateStr = format(day, 'yyyy-MM-dd');
+      const unavailableCount = groupDays.get(dateStr)?.length ?? 0;
+      days.push({
+        dateStr,
+        dayNumber: format(day, 'd'),
+        isCurrentMonth: isSameMonth(day, this.currentMonth()),
+        isToday: isToday(day),
+        isUnavailable: myDates.has(dateStr),
+        unavailableCount,
+        status: dayStatus(unavailableCount, threshold),
+      });
+    }
+    return days;
   });
 
-  private unavailableDates = signal<Set<string>>(new Set());
+  selectedDay = computed(() => {
+    const dateStr = this.selectedDate();
+    const group = this.group();
+    if (!dateStr || !group) {
+      return null;
+    }
+    const names = this.memberNames();
+    const nameOf = (id: string) => names.get(id) ?? '…';
+    const unavailableIds = this.groupUnavailability().get(dateStr) ?? [];
+    return {
+      label: capitalize(format(parseISO(dateStr), 'EEEE d MMMM', { locale: fr })),
+      status: dayStatus(unavailableIds.length, this.threshold()),
+      unavailable: unavailableIds.map(nameOf).sort(),
+      available: group.memberIds
+        .filter((id) => !unavailableIds.includes(id))
+        .map(nameOf)
+        .sort(),
+    };
+  });
+
+  private loadRequest = 0;
 
   constructor() {
     effect(() => {
@@ -58,57 +131,68 @@ export class HomeComponent {
       }
       this.unavailabilityService
         .getUnavailableDatesForUser(groupId, uid)
-        .then((dates) => this.unavailableDates.set(new Set(dates)));
+        .then((dates) => this.myUnavailableDates.set(new Set(dates)));
     });
 
     effect(() => {
       const groupId = this.groupId();
-      this.groupService.getGroup(groupId).then((group) => {
-        this.groupName.set(group.name);
-        this.adminIds.set(group.adminIds);
-      });
+      this.selectedMode.set('mine');
+      this.selectedDate.set(null);
+      this.groupService.getGroup(groupId).then((group) => this.group.set(group));
+    });
+
+    // Admins: member names, loaded once per group.
+    effect(() => {
+      const group = this.group();
+      if (!group || !this.isAdmin()) {
+        return;
+      }
+      this.userService
+        .getProfiles(group.memberIds)
+        .then((profiles) => this.memberNames.set(new Map(profiles.map((p) => [p.id, p.name]))));
+    });
+
+    // Admins in group mode: everyone's unavailabilities for the displayed weeks.
+    effect(() => {
+      const group = this.group();
+      if (!group || this.mode() !== 'group') {
+        return;
+      }
+      void this.loadGroupUnavailability(
+        group,
+        format(this.gridStart(), 'yyyy-MM-dd'),
+        format(this.gridEnd(), 'yyyy-MM-dd'),
+      );
     });
   }
 
-  daysInGrid = computed(() => {
-    const monthStart = startOfMonth(this.currentMonth());
-    const monthEnd = endOfMonth(this.currentMonth());
-    const gridStart = startOfWeek(monthStart, { weekStartsOn: 1 }); // recule jusqu'au lundi
-    const gridEnd = endOfWeek(monthEnd, { weekStartsOn: 1 }); // avance jusqu'au dimanche
-    const unavailableDates = this.unavailableDates();
-
-    const days = [];
-    let day = gridStart;
-    while (day <= gridEnd) {
-      const dateStr = format(day, 'yyyy-MM-dd');
-      days.push({
-        date: day,
-        dateStr,
-        dayNumber: format(day, 'd'),
-        isCurrentMonth: isSameMonth(day, this.currentMonth()),
-        isToday: isToday(day),
-        isUnavailable: unavailableDates.has(dateStr),
-      });
-      day = addDays(day, 1);
-    }
-    return days;
-  });
+  setMode(mode: CalendarMode) {
+    this.selectedMode.set(mode);
+    this.selectedDate.set(null);
+  }
 
   prevMonth() {
     this.currentMonth.update((d) => subMonths(d, 1));
+    this.selectedDate.set(null);
   }
 
   nextMonth() {
     this.currentMonth.update((d) => addMonths(d, 1));
+    this.selectedDate.set(null);
   }
 
   async onDayClick(dateStr: string) {
+    if (this.mode() === 'group') {
+      this.selectedDate.update((current) => (current === dateStr ? null : dateStr));
+      return;
+    }
+
     const uid = this.currentUser()?.uid;
     if (!uid) {
       return;
     }
     await this.unavailabilityService.toggle(this.groupId(), uid, dateStr);
-    this.unavailableDates.update((dates) => {
+    this.myUnavailableDates.update((dates) => {
       const next = new Set(dates);
       if (next.has(dateStr)) {
         next.delete(dateStr);
@@ -117,5 +201,23 @@ export class HomeComponent {
       }
       return next;
     });
+  }
+
+  private async loadGroupUnavailability(group: Group, start: string, end: string): Promise<void> {
+    const request = ++this.loadRequest;
+    this.groupLoading.set(true);
+    try {
+      const entries = await this.unavailabilityService.getForRange(group.id, start, end);
+      // Ignore answers to an older request (e.g. the month changed meanwhile).
+      if (request === this.loadRequest) {
+        this.groupUnavailability.set(unavailableMembersByDay(entries, group.memberIds));
+      }
+    } catch (error) {
+      console.error('loadGroupUnavailability failed', error);
+    } finally {
+      if (request === this.loadRequest) {
+        this.groupLoading.set(false);
+      }
+    }
   }
 }

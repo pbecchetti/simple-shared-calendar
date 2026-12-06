@@ -1,7 +1,4 @@
-<app-page-header
-  [title]="groupName() || 'Calendrier'"
-  subtitle="Clique sur un jour pour te marquer indisponible"
->
+<app-page-header [title]="groupName() || 'Calendrier'" [subtitle]="subtitle()">
   @if (isAdmin()) {
     <a
       [routerLink]="['/group', groupId(), 'settings']"
@@ -15,15 +12,49 @@
 <div class="calendar">
   <div class="month-bar">
     <h2 class="month-label">{{ monthLabel() }}</h2>
-    <div class="flex items-center gap-2">
-      <button type="button" class="month-nav" (click)="prevMonth()" aria-label="Mois précédent">
-        ‹
-      </button>
-      <button type="button" class="month-nav" (click)="nextMonth()" aria-label="Mois suivant">
-        ›
-      </button>
+
+    <div class="flex items-center gap-4">
+      @if (isAdmin()) {
+        <div class="mode-switch" role="group" aria-label="Vue du calendrier">
+          <button
+            type="button"
+            [class.active]="mode() === 'mine'"
+            [attr.aria-pressed]="mode() === 'mine'"
+            (click)="setMode('mine')"
+          >
+            Mes indispos
+          </button>
+          <button
+            type="button"
+            [class.active]="mode() === 'group'"
+            [attr.aria-pressed]="mode() === 'group'"
+            (click)="setMode('group')"
+          >
+            Groupe
+          </button>
+        </div>
+      }
+      <div class="flex items-center gap-2">
+        <button type="button" class="month-nav" (click)="prevMonth()" aria-label="Mois précédent">
+          ‹
+        </button>
+        <button type="button" class="month-nav" (click)="nextMonth()" aria-label="Mois suivant">
+          ›
+        </button>
+      </div>
     </div>
   </div>
+
+  @if (mode() === 'group') {
+    <div class="legend">
+      <span><i class="dot free"></i>Tout le monde dispo</span>
+      <span><i class="dot partial"></i>Quelques indispos</span>
+      <span><i class="dot blocked"></i>Bloqué (à partir de {{ threshold() }})</span>
+      @if (groupLoading()) {
+        <span class="ml-auto italic">Chargement</span>
+      }
+    </div>
+  }
 
   <div class="weekdays">
     <div class="weekday">Lun</div>
@@ -35,13 +66,17 @@
     <div class="weekday">Dim</div>
   </div>
 
-  <div class="grid">
+  <div class="days-grid">
     @for (day of daysInGrid(); track day.dateStr) {
       <div
         class="cell"
         [class.other-month]="!day.isCurrentMonth"
-        [class.unavailable]="day.isUnavailable"
         [class.today]="day.isToday"
+        [class.unavailable]="mode() === 'mine' && day.isUnavailable"
+        [class.group-free]="mode() === 'group' && day.status === 'free'"
+        [class.group-partial]="mode() === 'group' && day.status === 'partial'"
+        [class.group-blocked]="mode() === 'group' && day.status === 'blocked'"
+        [class.selected]="mode() === 'group' && selectedDate() === day.dateStr"
         role="button"
         tabindex="0"
         (click)="onDayClick(day.dateStr)"
@@ -49,10 +84,54 @@
         (keydown.space)="$event.preventDefault(); onDayClick(day.dateStr)"
       >
         <span class="day-number">{{ day.dayNumber }}</span>
-        @if (day.isUnavailable) {
-          <span class="day-tag">Indispo</span>
+        @if (mode() === 'mine') {
+          @if (day.isUnavailable) {
+            <span class="day-tag">Indispo</span>
+          }
+        } @else if (day.unavailableCount > 0) {
+          <span class="day-tag">{{ day.unavailableCount }}/{{ memberCount() }}</span>
         }
       </div>
     }
   </div>
+
+  @if (selectedDay(); as day) {
+    <section class="card mt-6 p-6">
+      <div class="mb-4 flex items-baseline justify-between gap-4 border-b border-line pb-3">
+        <h3 class="font-serif text-2xl">{{ day.label }}</h3>
+        <span class="status-pill" [class]="day.status">
+          @switch (day.status) {
+            @case ('free') {
+              Tout le monde dispo
+            }
+            @case ('partial') {
+              Possible
+            }
+            @case ('blocked') {
+              Bloqué
+            }
+          }
+        </span>
+      </div>
+
+      <div class="grid gap-6 sm:grid-cols-2">
+        <div>
+          <p class="label-caps mb-2">Indisponibles · {{ day.unavailable.length }}</p>
+          @for (name of day.unavailable; track $index) {
+            <p class="py-0.5">{{ name }}</p>
+          } @empty {
+            <p class="font-serif text-muted italic">Personne</p>
+          }
+        </div>
+        <div>
+          <p class="label-caps mb-2">Disponibles · {{ day.available.length }}</p>
+          @for (name of day.available; track $index) {
+            <p class="py-0.5">{{ name }}</p>
+          } @empty {
+            <p class="font-serif text-muted italic">Personne</p>
+          }
+        </div>
+      </div>
+    </section>
+  }
 </div>
