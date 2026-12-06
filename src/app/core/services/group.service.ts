@@ -7,6 +7,7 @@ import {
   getDocFromServer,
   getDocsFromServer,
   query,
+  updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
@@ -99,11 +100,55 @@ export class GroupService {
     const userSnap = await getDocFromServer(doc(firestore, 'users', userId));
     const groupIds = (userSnap.data()?.['groupIds'] as string[]) ?? [];
 
-    return Promise.all(
+    const groups = await Promise.all(
       groupIds.map(async (id) => {
         const snap = await getDocFromServer(doc(firestore, 'groups', id));
         return toGroup(id, snap.data());
       }),
     );
+    // An admin may have removed the user: their own groupIds can't be updated by
+    // someone else, so groups they no longer belong to are filtered out here.
+    return groups.filter((group) => group.memberIds.includes(userId));
+  }
+
+  async updateSettings(
+    groupId: string,
+    settings: { name: string; unavailabilityThreshold: number },
+  ): Promise<void> {
+    await updateDoc(doc(firestore, 'groups', groupId), settings);
+  }
+
+  async regenerateJoinCode(groupId: string): Promise<string> {
+    const joinCode = generateJoinCode();
+    await updateDoc(doc(firestore, 'groups', groupId), { joinCode });
+    return joinCode;
+  }
+
+  /**
+   * Admin lists are always written in full: older groups have no adminIds stored,
+   * and an arrayUnion would drop their default admin (the first member).
+   */
+  async setAdmin(group: Group, userId: string, admin: boolean): Promise<string[]> {
+    const adminIds = admin
+      ? [...new Set([...group.adminIds, userId])]
+      : group.adminIds.filter((id) => id !== userId);
+    if (adminIds.length === 0) {
+      throw new Error('Un groupe doit garder au moins un admin');
+    }
+    await updateDoc(doc(firestore, 'groups', group.id), { adminIds });
+    return adminIds;
+  }
+
+  async removeMember(
+    group: Group,
+    userId: string,
+  ): Promise<{ memberIds: string[]; adminIds: string[] }> {
+    const memberIds = group.memberIds.filter((id) => id !== userId);
+    const adminIds = group.adminIds.filter((id) => id !== userId);
+    if (adminIds.length === 0) {
+      throw new Error('Un groupe doit garder au moins un admin');
+    }
+    await updateDoc(doc(firestore, 'groups', group.id), { memberIds, adminIds });
+    return { memberIds, adminIds };
   }
 }

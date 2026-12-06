@@ -1,4 +1,4 @@
-import { isGroupAdmin, toGroup } from './group.service';
+import { GroupService, isGroupAdmin, toGroup } from './group.service';
 
 describe('toGroup', () => {
   it('keeps the stored admins', () => {
@@ -29,5 +29,18 @@ describe('isGroupAdmin', () => {
 
   it('is false without a user', () => {
     expect(isGroupAdmin(group, undefined)).toBe(false);
+  });
+});
+
+describe('GroupService admin safeguards', () => {
+  const service = new GroupService();
+  const group = toGroup('g1', { memberIds: ['a', 'b'], adminIds: ['a'] });
+
+  it('refuses to remove the last admin role', async () => {
+    await expect(service.setAdmin(group, 'a', false)).rejects.toThrow('au moins un admin');
+  });
+
+  it('refuses to remove the last admin from the group', async () => {
+    await expect(service.removeMember(group, 'a')).rejects.toThrow('au moins un admin');
   });
 });

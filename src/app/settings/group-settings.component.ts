@@ -1,0 +1,183 @@
+import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { GroupStore } from '../core/services/group-store.service';
+import { Group, GroupService, isGroupAdmin } from '../core/services/group.service';
+import { UserProfile, UserService } from '../core/services/user.service';
+import { PageHeaderComponent } from '../layout/page-header.component';
+
+@Component({
+  selector: 'app-group-settings',
+  imports: [FormsModule, RouterLink, PageHeaderComponent],
+  templateUrl: './group-settings.component.html',
+})
+export class GroupSettingsComponent {
+  groupId = input.required<string>();
+
+  private groupService = inject(GroupService);
+  private userService = inject(UserService);
+  private router = inject(Router);
+  protected store = inject(GroupStore);
+
+  protected group = signal<Group | null>(null);
+  protected members = signal<UserProfile[]>([]);
+  protected loading = signal(true);
+  protected error = signal('');
+
+  protected name = signal('');
+  protected threshold = signal(1);
+  protected savingSettings = signal(false);
+  protected settingsSaved = signal(false);
+  protected codeCopied = signal(false);
+  protected busyMemberId = signal<string | null>(null);
+
+  protected uid = computed(() => this.store.currentUser()?.uid);
+  protected isAdmin = computed(() => {
+    const group = this.group();
+    return !!group && isGroupAdmin(group, this.uid());
+  });
+
+  constructor() {
+    effect(() => {
+      const groupId = this.groupId();
+      if (this.uid()) {
+        void this.load(groupId);
+      }
+    });
+  }
+
+  protected isMemberAdmin(memberId: string): boolean {
+    return this.group()?.adminIds.includes(memberId) ?? false;
+  }
+
+  protected isLastAdmin(memberId: string): boolean {
+    const adminIds = this.group()?.adminIds ?? [];
+    return adminIds.length === 1 && adminIds[0] === memberId;
+  }
+
+  async saveSettings(): Promise<void> {
+    const group = this.group();
+    const name = this.name().trim();
+    const threshold = Number(this.threshold());
+    if (!group || !name || !(threshold >= 1)) {
+      this.error.set('Indique un nom et un seuil d’au moins 1.');
+      return;
+    }
+    await this.run(async () => {
+      this.settingsSaved.set(false);
+      this.savingSettings.set(true);
+      try {
+        await this.groupService.updateSettings(group.id, {
+          name,
+          unavailabilityThreshold: threshold,
+        });
+        this.group.set({ ...group, name, unavailabilityThreshold: threshold });
+        this.settingsSaved.set(true);
+        await this.store.reload();
+      } finally {
+        this.savingSettings.set(false);
+      }
+    }, 'Impossible d’enregistrer les réglages.');
+  }
+
+  async copyCode(): Promise<void> {
+    const code = this.group()?.joinCode;
+    if (!code) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(code);
+      this.codeCopied.set(true);
+      setTimeout(() => this.codeCopied.set(false), 1500);
+    } catch (error) {
+      console.error('copy failed', error);
+    }
+  }
+
+  async regenerateCode(): Promise<void> {
+    const group = this.group();
+    if (
+      !group ||
+      !confirm('Générer un nouveau code ? L’ancien code ne permettra plus de rejoindre le groupe.')
+    ) {
+      return;
+    }
+    await this.run(async () => {
+      const joinCode = await this.groupService.regenerateJoinCode(group.id);
+      this.group.set({ ...group, joinCode });
+      await this.store.reload();
+    }, 'Impossible de générer un nouveau code.');
+  }
+
+  async toggleAdmin(member: UserProfile): Promise<void> {
+    const group = this.group();
+    if (!group) {
+      return;
+    }
+    const makeAdmin = !this.isMemberAdmin(member.id);
+    const isSelf = member.id === this.uid();
+    if (
+      !makeAdmin &&
+      isSelf &&
+      !confirm('Retirer tes droits d’admin ? Tu ne pourras plus gérer ce groupe.')
+    ) {
+      return;
+    }
+    await this.runForMember(member.id, async () => {
+      const adminIds = await this.groupService.setAdmin(group, member.id, makeAdmin);
+      this.group.set({ ...group, adminIds });
+      await this.store.reload();
+      if (isSelf && !makeAdmin) {
+        await this.router.navigate(['/group', group.id]);
+      }
+    });
+  }
+
+  async removeMember(member: UserProfile): Promise<void> {
+    const group = this.group();
+    if (!group || !confirm(`Retirer ${member.name} du groupe ?`)) {
+      return;
+    }
+    await this.runForMember(member.id, async () => {
+      const { memberIds, adminIds } = await this.groupService.removeMember(group, member.id);
+      this.group.set({ ...group, memberIds, adminIds });
+      this.members.update((members) => members.filter((m) => m.id !== member.id));
+    });
+  }
+
+  private async load(groupId: string): Promise<void> {
+    this.loading.set(true);
+    this.error.set('');
+    try {
+      const group = await this.groupService.getGroup(groupId);
+      this.group.set(group);
+      this.name.set(group.name);
+      this.threshold.set(group.unavailabilityThreshold);
+      this.members.set(await this.userService.getProfiles(group.memberIds));
+    } catch (error) {
+      console.error('load group settings failed', error);
+      this.error.set('Impossible de charger le groupe.');
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  private async runForMember(memberId: string, action: () => Promise<void>): Promise<void> {
+    this.busyMemberId.set(memberId);
+    try {
+      await this.run(action, 'L’action n’a pas pu aboutir.');
+    } finally {
+      this.busyMemberId.set(null);
+    }
+  }
+
+  private async run(action: () => Promise<void>, message: string): Promise<void> {
+    this.error.set('');
+    try {
+      await action();
+    } catch (error) {
+      console.error(message, error);
+      this.error.set(message);
+    }
+  }
+}

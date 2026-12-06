@@ -1,59 +1,202 @@
-# SimpleSharedCalendar
+# Simple Shared Calendar
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.9.
+Un calendrier partagé pour trouver les jours où tout le monde est disponible. Il est pensé pour un groupe de musique : chaque membre indique les jours où il est indisponible, et le manager du groupe a une vue d'ensemble.
 
-## Development server
+L'application est faite avec Angular et Firebase (Authentification Google et base de données Firestore).
 
-To start a local development server, run:
+---
 
-```bash
-ng serve
+## Sommaire
+
+- [Rôles](#rôles)
+- [Ce que chacun peut faire](#ce-que-chacun-peut-faire)
+- [Règles de fonctionnement](#règles-de-fonctionnement)
+- [Pages de l'application](#pages-de-lapplication)
+- [Données et sécurité](#données-et-sécurité)
+- [Limites connues et prochaines étapes](#limites-connues-et-prochaines-étapes)
+- [Développement](#développement)
+
+---
+
+## Rôles
+
+Les rôles sont définis **par groupe**. Une même personne peut être admin d'un groupe et simple membre d'un autre.
+
+| Rôle       | Qui ?                                                                        |
+| ---------- | ---------------------------------------------------------------------------- |
+| **Membre** | Toute personne qui a créé un groupe ou l'a rejoint avec son code.            |
+| **Admin**  | Un membre qui gère le groupe, par exemple le manager. Il y en a au moins un. |
+
+Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **Admin** apparaît sur les groupes que l'on gère.
+
+---
+
+## Ce que chacun peut faire
+
+| Action                                                 | Membre | Admin |
+| ------------------------------------------------------ | :----: | :---: |
+| Se connecter avec un compte Google                     |   ✅   |  ✅   |
+| Modifier son nom affiché (Mon profil)                  |   ✅   |  ✅   |
+| Créer un nouveau groupe (on en devient admin)          |   ✅   |  ✅   |
+| Rejoindre un groupe avec un code d'invitation          |   ✅   |  ✅   |
+| Voir et copier le code d'invitation de ses groupes     |   ✅   |  ✅   |
+| Marquer ou démarquer ses jours d'indisponibilité       |   ✅   |  ✅   |
+| Voir les indisponibilités des autres membres du groupe |   ✅   |  ✅   |
+| Renommer le groupe                                     |        |  ✅   |
+| Modifier le seuil d'indisponibilité                    |        |  ✅   |
+| Générer un nouveau code d'invitation                   |        |  ✅   |
+| Voir la liste des membres (nom et email)               |        |  ✅   |
+| Nommer un membre admin, ou lui retirer ce rôle         |        |  ✅   |
+| Retirer un membre du groupe                            |        |  ✅   |
+
+> Les membres ont le **droit** de voir les indisponibilités de tout le groupe : c'est un choix assumé. L'écran du calendrier n'affiche pour l'instant que ses propres jours (voir [Prochaines étapes](#limites-connues-et-prochaines-étapes)).
+
+---
+
+## Règles de fonctionnement
+
+### Groupes
+
+- La personne qui crée un groupe en est le **premier membre et le premier admin**.
+- Chaque groupe a un **code d'invitation** de 6 caractères. Toute personne connectée qui a ce code peut rejoindre le groupe.
+- Un groupe ne peut pas être supprimé.
+
+### Admins
+
+- Un groupe garde **toujours au moins un admin** : on ne peut ni retirer le rôle du dernier admin, ni le retirer du groupe.
+- Un admin peut nommer d'autres admins, et retirer le rôle à un autre admin.
+- Un admin peut se retirer lui-même ses droits s'il reste un autre admin. Il perd alors l'accès à la page de gestion.
+- **Groupes créés avant l'arrivée des rôles** : ils n'ont pas d'admin enregistré. Leur **premier membre** est donc considéré comme admin. Il n'y a rien à corriger à la main.
+
+### Code d'invitation
+
+- Générer un nouveau code **désactive l'ancien** : il ne permet plus de rejoindre le groupe. Les membres déjà présents ne sont pas touchés.
+
+### Retirer un membre
+
+- Seul un admin peut retirer un membre, et il ne peut pas se retirer lui-même depuis la page de gestion.
+- Le membre retiré ne voit plus le groupe et perd l'accès à ses indisponibilités.
+- Les indisponibilités qu'il avait saisies **restent enregistrées** dans le groupe (voir [Limites connues](#limites-connues-et-prochaines-étapes)).
+
+### Indisponibilités
+
+- Un clic sur un jour du calendrier le marque comme indisponible. Un second clic l'enlève.
+- Chacun ne peut ajouter ou supprimer **que ses propres** indisponibilités.
+- Le **seuil d'indisponibilité** est le nombre minimum de personnes indisponibles pour qu'un jour soit considéré comme bloqué pour le groupe. Il est enregistré, mais il n'est pas encore utilisé à l'écran.
+
+### Profil
+
+- À la première connexion, le nom affiché est celui du compte Google. Il peut être modifié dans **Mon profil**, et il n'est plus écrasé aux connexions suivantes.
+- Ce nom est celui que voient les admins dans la liste des membres.
+
+---
+
+## Pages de l'application
+
+Le menu à gauche est présent sur toutes les pages, sauf la page de connexion. Changer de page ne recharge pas le navigateur.
+
+| Adresse               | Page                  | Accès                                      |
+| --------------------- | --------------------- | ------------------------------------------ |
+| `/signin`             | Connexion Google      | Tout le monde                              |
+| `/groups`             | Accueil : mes groupes | Connecté                                   |
+| `/groups/new`         | Créer un groupe       | Connecté                                   |
+| `/groups/join`        | Rejoindre un groupe   | Connecté                                   |
+| `/group/:id`          | Calendrier du groupe  | Membre du groupe                           |
+| `/group/:id/settings` | Gérer le groupe       | Admin du groupe (bouton sur le calendrier) |
+| `/profile`            | Mon profil            | Connecté (avatar ou lien dans le menu)     |
+
+Une personne non connectée est redirigée vers `/signin`.
+
+---
+
+## Données et sécurité
+
+### Modèle Firestore
+
+```
+users/{userId}
+  name        nom affiché
+  email       email Google
+  groupIds    groupes rejoints
+
+groups/{groupId}
+  name                     nom du groupe
+  joinCode                 code d'invitation
+  unavailabilityThreshold  seuil d'indisponibilité
+  memberIds                membres
+  adminIds                 admins (absent sur les anciens groupes)
+
+groups/{groupId}/unavailabilities/{date_userId}
+  userId      qui est indisponible
+  dateStr     jour (AAAA-MM-JJ)
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+### Règles de sécurité
 
-## Code scaffolding
+Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérifie aussi ces droits à l'écran, mais **ce sont ces règles qui protègent réellement les données**.
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+| Donnée             | Lecture                  | Écriture                                                                                                                                                                                                                                                 |
+| ------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Profil utilisateur | Toute personne connectée | Uniquement soi-même                                                                                                                                                                                                                                      |
+| Groupe             | Toute personne connectée | **Création** : on doit en être le seul membre et le seul admin.<br>**Modification** : un admin peut tout changer, s'il reste au moins un admin et que chaque admin est membre. Les autres peuvent seulement s'ajouter eux-mêmes aux membres (rejoindre). |
+| Indisponibilités   | Membres du groupe        | Chacun ajoute ou supprime uniquement les siennes, et seulement s'il est membre                                                                                                                                                                           |
 
-```bash
-ng generate component component-name
-```
+> ⚠️ Les règles ne sont **pas déployées automatiquement**. Après chaque modification de `firestore.rules`, copie son contenu dans la console Firebase (Firestore Database → Règles → Publier).
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+---
 
-```bash
-ng generate --help
-```
+## Limites connues et prochaines étapes
 
-## Building
+**Limites actuelles**
 
-To build the project run:
+- Les indisponibilités d'un membre retiré restent enregistrées dans le groupe. Elles devront être exclues des décomptes.
+- Quand un membre est retiré, le groupe reste dans sa liste personnelle (`groupIds`), parce que seul lui peut modifier sa fiche. L'application ignore simplement les groupes dont il n'est plus membre.
+- Un membre ne peut pas encore quitter un groupe de lui-même.
+- La photo de profil n'est pas encore disponible (avatar neutre).
 
-```bash
-ng build
-```
+**Prochaines étapes envisagées**
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+- Vue groupe du calendrier : le nombre de membres indisponibles par jour, et les jours bloqués quand le seuil est atteint.
+- Détail par jour de qui est indisponible.
+- Quitter un groupe.
+- Photo de profil.
 
-## Running unit tests
+---
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+## Développement
 
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
+### Lancer le projet
 
 ```bash
-ng e2e
+npm install
+npm start          # serveur de dev sur http://localhost:4200/
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Si le port 4200 est déjà pris : `npx ng serve --port 4201`.
+Si les modifications n'apparaissent pas dans le navigateur, relance le serveur avec `--no-hmr`.
 
-## Additional Resources
+### Commandes utiles
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+| Commande               | Rôle                             |
+| ---------------------- | -------------------------------- |
+| `npm run build`        | Build de production dans `dist/` |
+| `npm test`             | Tests unitaires (Vitest)         |
+| `npm run lint`         | Lint (ESLint)                    |
+| `npm run format`       | Formate le code (Prettier)       |
+| `npm run format:check` | Vérifie le formatage             |
+
+### Intégration continue
+
+À chaque pull request vers `main`, GitHub Actions vérifie le formatage, le lint, le build et les tests ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+
+### Organisation du code
+
+```
+src/app/
+  core/            services Firebase (groupes, utilisateurs, indisponibilités), garde d'authentification
+  layout/          menu latéral (shell) et en-tête de page
+  groups/          accueil, créer un groupe, rejoindre un groupe
+  home/            calendrier d'un groupe
+  settings/        mon profil, gérer le groupe
+  signin/          connexion
+```

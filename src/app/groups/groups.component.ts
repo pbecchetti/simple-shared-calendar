@@ -15,7 +15,7 @@ export class GroupsComponent {
   protected store = inject(GroupStore);
 
   protected today = format(new Date(), 'EEEE d MMMM', { locale: fr });
-  protected firstName = computed(() => this.store.currentUser()?.displayName?.split(' ')[0] ?? '');
+  protected firstName = computed(() => this.store.profileName().split(' ')[0]);
   protected copiedId = signal<string | null>(null);
 
   protected isAdmin(group: Group): boolean {

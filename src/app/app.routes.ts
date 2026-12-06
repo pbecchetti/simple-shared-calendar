@@ -6,6 +6,8 @@ import { CreateGroupComponent } from './groups/create-group.component';
 import { JoinGroupComponent } from './groups/join-group.component';
 import { ShellComponent } from './layout/shell.component';
 import { authGuard } from './core/auth.guard';
+import { ProfileComponent } from './settings/profile.component';
+import { GroupSettingsComponent } from './settings/group-settings.component';
 
 export const routes: Routes = [
   { path: 'signin', component: Signin },
@@ -19,6 +21,8 @@ export const routes: Routes = [
       { path: 'groups/new', component: CreateGroupComponent },
       { path: 'groups/join', component: JoinGroupComponent },
       { path: 'group/:groupId', component: HomeComponent },
+      { path: 'group/:groupId/settings', component: GroupSettingsComponent },
+      { path: 'profile', component: ProfileComponent },
     ],
   },
   { path: '**', redirectTo: '' },
