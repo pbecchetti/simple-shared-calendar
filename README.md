@@ -33,23 +33,24 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 
 ## Ce que chacun peut faire
 
-| Action                                                 | Membre | Admin |
-| ------------------------------------------------------ | :----: | :---: |
-| Se connecter avec un compte Google                     |   ✅   |  ✅   |
-| Modifier son nom affiché (Mon profil)                  |   ✅   |  ✅   |
-| Créer un nouveau groupe (on en devient admin)          |   ✅   |  ✅   |
-| Rejoindre un groupe avec un code d'invitation          |   ✅   |  ✅   |
-| Voir et copier le code d'invitation de ses groupes     |   ✅   |  ✅   |
-| Marquer ou démarquer ses jours d'indisponibilité       |   ✅   |  ✅   |
-| Voir les indisponibilités des autres membres du groupe |   ✅   |  ✅   |
-| Renommer le groupe                                     |        |  ✅   |
-| Modifier le seuil d'indisponibilité                    |        |  ✅   |
-| Générer un nouveau code d'invitation                   |        |  ✅   |
-| Voir la liste des membres (nom et email)               |        |  ✅   |
-| Nommer un membre admin, ou lui retirer ce rôle         |        |  ✅   |
-| Retirer un membre du groupe                            |        |  ✅   |
+| Action                                                                  | Membre | Admin |
+| ----------------------------------------------------------------------- | :----: | :---: |
+| Se connecter avec un compte Google                                      |   ✅   |  ✅   |
+| Modifier son nom affiché (Mon profil)                                   |   ✅   |  ✅   |
+| Créer un nouveau groupe (on en devient admin)                           |   ✅   |  ✅   |
+| Rejoindre un groupe avec un code d'invitation                           |   ✅   |  ✅   |
+| Voir et copier le code d'invitation de ses groupes                      |   ✅   |  ✅   |
+| Marquer ou démarquer ses jours d'indisponibilité                        |   ✅   |  ✅   |
+| Voir la vue groupe : indispos de chacun, jours bloqués, détail par jour |        |  ✅   |
+| Renommer le groupe                                                      |        |  ✅   |
+| Modifier le seuil d'indisponibilité                                     |        |  ✅   |
+| Générer un nouveau code d'invitation                                    |        |  ✅   |
+| Voir la liste des membres (nom et email)                                |        |  ✅   |
+| Nommer un membre admin, ou lui retirer ce rôle                          |        |  ✅   |
+| Retirer un membre du groupe                                             |        |  ✅   |
 
-> Les membres ont le **droit** de voir les indisponibilités de tout le groupe : c'est un choix assumé. L'écran du calendrier n'affiche pour l'instant que ses propres jours (voir [Prochaines étapes](#limites-connues-et-prochaines-étapes)).
+> Dans l'application, **seuls les admins voient les indisponibilités des autres**. Un membre simple ne voit et ne modifie que les siennes.
+> Les règles Firestore autorisent quand même tous les membres à lire les indisponibilités du groupe : ce n'est pas une donnée jugée sensible. Pour réserver aussi cette lecture aux admins, il suffirait de modifier la règle `unavailabilities` dans `firestore.rules`.
 
 ---
 
@@ -82,7 +83,22 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 
 - Un clic sur un jour du calendrier le marque comme indisponible. Un second clic l'enlève.
 - Chacun ne peut ajouter ou supprimer **que ses propres** indisponibilités.
-- Le **seuil d'indisponibilité** est le nombre minimum de personnes indisponibles pour qu'un jour soit considéré comme bloqué pour le groupe. Il est enregistré, mais il n'est pas encore utilisé à l'écran.
+- Le **seuil d'indisponibilité** est le nombre minimum de personnes indisponibles pour qu'un jour soit considéré comme **bloqué** pour le groupe.
+
+### Vue groupe (admins)
+
+- Sur le calendrier, un admin peut basculer entre **Mes indispos** (ses propres jours, qu'il modifie comme tout membre) et **Groupe**.
+- En vue Groupe, chaque jour affiche le nombre de membres indisponibles (par exemple `2/5`) et prend une couleur :
+
+  | Couleur | Statut              | Signification                              |
+  | ------- | ------------------- | ------------------------------------------ |
+  | Vert    | Tout le monde dispo | Personne n'est indisponible                |
+  | Jaune   | Possible            | Des indisponibles, mais moins que le seuil |
+  | Rouge   | Bloqué              | Le nombre d'indisponibles atteint le seuil |
+
+- Un clic sur un jour affiche le détail : qui est indisponible et qui est disponible.
+- En vue Groupe, un clic sur un jour ne modifie rien.
+- Les personnes retirées du groupe ne sont pas comptées, même si leurs anciennes indisponibilités sont encore enregistrées.
 
 ### Profil
 
@@ -101,7 +117,7 @@ Le menu à gauche est présent sur toutes les pages, sauf la page de connexion. 
 | `/groups`             | Accueil : mes groupes | Connecté                                   |
 | `/groups/new`         | Créer un groupe       | Connecté                                   |
 | `/groups/join`        | Rejoindre un groupe   | Connecté                                   |
-| `/group/:id`          | Calendrier du groupe  | Membre du groupe                           |
+| `/group/:id`          | Calendrier du groupe  | Membre du groupe (vue Groupe : admins)     |
 | `/group/:id/settings` | Gérer le groupe       | Admin du groupe (bouton sur le calendrier) |
 | `/profile`            | Mon profil            | Connecté (avatar ou lien dans le menu)     |
 
@@ -149,15 +165,14 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 
 **Limites actuelles**
 
-- Les indisponibilités d'un membre retiré restent enregistrées dans le groupe. Elles devront être exclues des décomptes.
+- Les indisponibilités d'un membre retiré restent enregistrées dans le groupe. Elles sont ignorées dans la vue groupe.
 - Quand un membre est retiré, le groupe reste dans sa liste personnelle (`groupIds`), parce que seul lui peut modifier sa fiche. L'application ignore simplement les groupes dont il n'est plus membre.
 - Un membre ne peut pas encore quitter un groupe de lui-même.
 - La photo de profil n'est pas encore disponible (avatar neutre).
 
 **Prochaines étapes envisagées**
 
-- Vue groupe du calendrier : le nombre de membres indisponibles par jour, et les jours bloqués quand le seuil est atteint.
-- Détail par jour de qui est indisponible.
+- Mettre le site en ligne (Firebase Hosting), avec déploiement automatique des règles Firestore.
 - Quitter un groupe.
 - Photo de profil.
 
