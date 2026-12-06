@@ -16,11 +16,12 @@ import {
 import { fr } from 'date-fns/locale';
 import { UnavailabilityService } from '../core/services/unavailability.service';
 import { GroupService } from '../core/services/group.service';
+import { RouterLink } from '@angular/router';
 import { PageHeaderComponent } from '../layout/page-header.component';
 
 @Component({
   selector: 'app-home',
-  imports: [PageHeaderComponent],
+  imports: [PageHeaderComponent, RouterLink],
   templateUrl: './home.component.html',
   styleUrl: './home.component.css',
   standalone: true,
@@ -28,11 +29,17 @@ import { PageHeaderComponent } from '../layout/page-header.component';
 export class HomeComponent {
   groupId = input.required<string>();
   groupName = signal('');
+  private adminIds = signal<string[]>([]);
 
   private auth = inject(Auth);
   private unavailabilityService = inject(UnavailabilityService);
   private groupService = inject(GroupService);
   private currentUser = toSignal(user(this.auth), { initialValue: undefined });
+
+  isAdmin = computed(() => {
+    const uid = this.currentUser()?.uid;
+    return !!uid && this.adminIds().includes(uid);
+  });
 
   currentMonth = signal(new Date());
   monthLabel = computed(() => {
@@ -56,7 +63,10 @@ export class HomeComponent {
 
     effect(() => {
       const groupId = this.groupId();
-      this.groupService.getGroup(groupId).then((group) => this.groupName.set(group.name));
+      this.groupService.getGroup(groupId).then((group) => {
+        this.groupName.set(group.name);
+        this.adminIds.set(group.adminIds);
+      });
     });
   }
 

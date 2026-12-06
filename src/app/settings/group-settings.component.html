@@ -1,0 +1,138 @@
+<app-page-header
+  eyebrow="Gérer le groupe"
+  [title]="group()?.name ?? 'Groupe'"
+  subtitle="Réglages, invitation et membres"
+>
+  <a
+    [routerLink]="['/group', groupId()]"
+    class="text-sm text-muted transition-colors hover:text-accent"
+  >
+    ← Retour au calendrier
+  </a>
+</app-page-header>
+
+@if (loading()) {
+  <p class="font-serif text-lg text-muted italic">Chargement du groupe</p>
+} @else if (!isAdmin()) {
+  <div class="card max-w-2xl p-8">
+    <p>Seuls les admins de ce groupe peuvent le gérer.</p>
+    @if (error()) {
+      <p class="error mt-4">{{ error() }}</p>
+    }
+  </div>
+} @else {
+  @if (error()) {
+    <p class="error mb-6">{{ error() }}</p>
+  }
+
+  <div class="grid max-w-5xl gap-6 lg:grid-cols-2">
+    <!-- Réglages -->
+    <form (ngSubmit)="saveSettings()" class="card space-y-6 p-7">
+      <h2 class="label-caps">Réglages</h2>
+
+      <label class="block">
+        <span class="text-sm text-muted">Nom du groupe</span>
+        <input name="name" [(ngModel)]="name" class="field" />
+      </label>
+
+      <label class="block">
+        <span class="text-sm text-muted">
+          Nombre minimum de personnes indisponibles pour bloquer un jour
+        </span>
+        <input
+          name="threshold"
+          type="number"
+          min="1"
+          [(ngModel)]="threshold"
+          class="field w-24 font-serif text-3xl"
+        />
+      </label>
+
+      <div class="flex items-center gap-4">
+        <button type="submit" [disabled]="savingSettings()" class="btn-primary">Enregistrer</button>
+        @if (settingsSaved()) {
+          <span class="text-sm text-accent">Enregistré</span>
+        }
+      </div>
+    </form>
+
+    <!-- Invitation -->
+    <section class="card flex flex-col gap-6 p-7">
+      <h2 class="label-caps">Invitation</h2>
+      <div>
+        <span class="text-sm text-muted">Code à partager</span>
+        <div class="mt-1 flex items-center gap-3">
+          <span class="font-serif text-4xl tracking-[0.12em] select-all">
+            {{ group()?.joinCode }}
+          </span>
+          <button
+            type="button"
+            (click)="copyCode()"
+            class="rounded-md px-2 py-1 text-sm text-muted transition-colors hover:bg-black/5 hover:text-accent"
+          >
+            {{ codeCopied() ? 'Copié' : 'Copier' }}
+          </button>
+        </div>
+      </div>
+      <button
+        type="button"
+        (click)="regenerateCode()"
+        class="mt-auto self-start text-sm text-muted underline-offset-4 transition-colors hover:text-accent hover:underline"
+      >
+        Générer un nouveau code
+      </button>
+    </section>
+
+    <!-- Membres -->
+    <section class="card p-7 lg:col-span-2">
+      <h2 class="label-caps mb-4">Membres · {{ members().length }}</h2>
+
+      <ul class="divide-y divide-line">
+        @for (member of members(); track member.id) {
+          <li class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+            <img src="avatar.svg" alt="" class="h-9 w-9 rounded-full" />
+            <div class="min-w-0 flex-1">
+              <p class="truncate font-medium">
+                {{ member.name }}
+                @if (member.id === uid()) {
+                  <span class="font-normal text-muted">(toi)</span>
+                }
+              </p>
+              <p class="truncate text-sm text-muted">{{ member.email }}</p>
+            </div>
+
+            @if (isMemberAdmin(member.id)) {
+              <span
+                class="rounded-full bg-accent/10 px-2 py-0.5 text-[0.65rem] font-medium tracking-[0.12em] text-accent uppercase"
+              >
+                Admin
+              </span>
+            }
+
+            <div class="flex items-center gap-1">
+              <button
+                type="button"
+                (click)="toggleAdmin(member)"
+                [disabled]="busyMemberId() === member.id || isLastAdmin(member.id)"
+                [title]="isLastAdmin(member.id) ? 'Le groupe doit garder au moins un admin' : ''"
+                class="rounded-md px-2 py-1 text-sm text-muted transition-colors hover:bg-black/5 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {{ isMemberAdmin(member.id) ? 'Retirer admin' : 'Nommer admin' }}
+              </button>
+              @if (member.id !== uid()) {
+                <button
+                  type="button"
+                  (click)="removeMember(member)"
+                  [disabled]="busyMemberId() === member.id"
+                  class="rounded-md px-2 py-1 text-sm text-danger/80 transition-colors hover:bg-danger/10 hover:text-danger disabled:opacity-40"
+                >
+                  Retirer
+                </button>
+              }
+            </div>
+          </li>
+        }
+      </ul>
+    </section>
+  </div>
+}

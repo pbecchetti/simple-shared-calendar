@@ -20,6 +20,8 @@ export class GroupStore {
   readonly groups = signal<Group[]>([]);
   readonly loading = signal(false);
   readonly loadError = signal('');
+  /** Name chosen in the profile (defaults to the Google name). */
+  readonly profileName = signal('');
 
   constructor() {
     effect(() => {
@@ -28,6 +30,7 @@ export class GroupStore {
         void this.init(currentUser);
       } else {
         this.groups.set([]);
+        this.profileName.set('');
       }
     });
   }
@@ -44,6 +47,12 @@ export class GroupStore {
     const groupId = await this.groupService.joinGroup(joinCode, uid);
     await this.reload();
     return groupId;
+  }
+
+  async updateProfileName(name: string): Promise<void> {
+    const uid = this.requireUid();
+    await this.userService.updateName(uid, name);
+    this.profileName.set(name);
   }
 
   async reload(): Promise<void> {
@@ -64,12 +73,14 @@ export class GroupStore {
   }
 
   private async init(currentUser: User): Promise<void> {
+    this.profileName.set(currentUser.displayName ?? '');
     try {
-      await this.userService.ensureUserDoc(
+      const profile = await this.userService.ensureUserDoc(
         currentUser.uid,
         currentUser.displayName ?? '',
         currentUser.email ?? '',
       );
+      this.profileName.set(profile.name);
     } catch (error) {
       console.error('ensureUserDoc failed', error);
     }
