@@ -6,12 +6,30 @@
     >
       Gérer le groupe
     </a>
+  } @else if (confirmingLeave()) {
+    <div class="confirm-box max-w-sm">
+      <p class="text-sm">
+        Quitter {{ groupName() }} ? Tes indisponibilités dans ce groupe seront effacées.
+      </p>
+      <div class="flex items-center gap-2">
+        <button type="button" (click)="leaveGroup()" [disabled]="leaving()" class="btn-confirm">
+          {{ leaving() ? 'Départ…' : 'Quitter le groupe' }}
+        </button>
+        <button
+          type="button"
+          (click)="confirmingLeave.set(false)"
+          [disabled]="leaving()"
+          class="btn-cancel"
+        >
+          Annuler
+        </button>
+      </div>
+    </div>
   } @else if (group()) {
     <button
       type="button"
-      (click)="leaveGroup()"
-      [disabled]="leaving()"
-      class="rounded-full border border-line bg-card px-4 py-2 text-sm text-muted transition hover:border-danger hover:text-danger disabled:opacity-50"
+      (click)="actionError.set(''); confirmingLeave.set(true)"
+      class="rounded-full border border-line bg-card px-4 py-2 text-sm text-muted transition hover:border-danger hover:text-danger"
     >
       Quitter le groupe
     </button>

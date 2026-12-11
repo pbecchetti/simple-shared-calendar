@@ -72,6 +72,7 @@ export class HomeComponent {
   groupLoading = signal(false);
   selectedDate = signal<string | null>(null);
   leaving = signal(false);
+  confirmingLeave = signal(false);
   actionError = signal('');
 
   memberCount = computed(() => this.group()?.memberIds.length ?? 0);
@@ -174,13 +175,7 @@ export class HomeComponent {
   async leaveGroup() {
     const group = this.group();
     const uid = this.currentUser()?.uid;
-    if (
-      !group ||
-      !uid ||
-      !confirm(
-        `Quitter le groupe ${group.name} ? Tes indisponibilités dans ce groupe seront effacées.`,
-      )
-    ) {
+    if (!group || !uid) {
       return;
     }
     this.actionError.set('');
