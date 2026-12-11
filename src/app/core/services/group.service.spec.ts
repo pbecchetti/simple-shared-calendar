@@ -43,4 +43,12 @@ describe('GroupService admin safeguards', () => {
   it('refuses to remove the last admin from the group', async () => {
     await expect(service.removeMember(group, 'a')).rejects.toThrow('au moins un admin');
   });
+
+  it('refuses to let the last admin leave', async () => {
+    await expect(service.leaveGroup(group, 'a')).rejects.toThrow('dernier admin');
+  });
+
+  it('refuses to let a plain member delete the group', async () => {
+    await expect(service.deleteGroup(group, 'b')).rejects.toThrow('Seul un admin');
+  });
 });

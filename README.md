@@ -41,6 +41,7 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 | Rejoindre un groupe avec un code d'invitation                           |   ✅   |  ✅   |
 | Voir et copier le code d'invitation de ses groupes                      |   ✅   |  ✅   |
 | Marquer ou démarquer ses jours d'indisponibilité                        |   ✅   |  ✅   |
+| Quitter un groupe (sauf le dernier admin)                               |   ✅   |  ✅   |
 | Voir la vue groupe : indispos de chacun, jours bloqués, détail par jour |        |  ✅   |
 | Renommer le groupe                                                      |        |  ✅   |
 | Modifier le seuil d'indisponibilité                                     |        |  ✅   |
@@ -48,6 +49,7 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 | Voir la liste des membres (nom et email)                                |        |  ✅   |
 | Nommer un membre admin, ou lui retirer ce rôle                          |        |  ✅   |
 | Retirer un membre du groupe                                             |        |  ✅   |
+| Supprimer le groupe                                                     |        |  ✅   |
 
 > Dans l'application, **seuls les admins voient les indisponibilités des autres**. Un membre simple ne voit et ne modifie que les siennes.
 > Les règles Firestore autorisent quand même tous les membres à lire les indisponibilités du groupe : ce n'est pas une donnée jugée sensible. Pour réserver aussi cette lecture aux admins, il suffirait de modifier la règle `unavailabilities` dans `firestore.rules`.
@@ -60,7 +62,7 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 
 - La personne qui crée un groupe en est le **premier membre et le premier admin**.
 - Chaque groupe a un **code d'invitation** de 6 caractères. Toute personne connectée qui a ce code peut rejoindre le groupe.
-- Un groupe ne peut pas être supprimé.
+- Seul un admin peut **supprimer** un groupe. Il doit taper le nom du groupe pour confirmer. Le groupe et toutes les indisponibilités de ses membres sont effacés définitivement.
 
 ### Admins
 
@@ -75,9 +77,14 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 
 ### Retirer un membre
 
-- Seul un admin peut retirer un membre, et il ne peut pas se retirer lui-même depuis la page de gestion.
-- Le membre retiré ne voit plus le groupe et perd l'accès à ses indisponibilités.
-- Les indisponibilités qu'il avait saisies **restent enregistrées** dans le groupe (voir [Limites connues](#limites-connues-et-prochaines-étapes)).
+- Seul un admin peut retirer un membre, depuis **Gérer le groupe**. Il ne peut pas se retirer lui-même de cette façon : il doit **quitter** le groupe.
+- Le membre retiré ne voit plus le groupe, et ses indisponibilités dans ce groupe sont effacées.
+
+### Quitter un groupe
+
+- Tout membre peut quitter un groupe : un membre simple avec le bouton **Quitter le groupe** du calendrier, un admin depuis la **Zone sensible** de Gérer le groupe.
+- Ses indisponibilités dans ce groupe sont effacées.
+- Le **dernier admin ne peut pas quitter** le groupe : il doit d'abord nommer un autre admin, ou supprimer le groupe.
 
 ### Indisponibilités
 
@@ -98,7 +105,7 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 
 - Un clic sur un jour affiche le détail : qui est indisponible et qui est disponible.
 - En vue Groupe, un clic sur un jour ne modifie rien.
-- Les personnes retirées du groupe ne sont pas comptées, même si leurs anciennes indisponibilités sont encore enregistrées.
+- Seuls les membres actuels sont comptés.
 
 ### Profil
 
@@ -151,11 +158,11 @@ groups/{groupId}/unavailabilities/{date_userId}
 
 Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérifie aussi ces droits à l'écran, mais **ce sont ces règles qui protègent réellement les données**.
 
-| Donnée             | Lecture                  | Écriture                                                                                                                                                                                                                                                 |
-| ------------------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Profil utilisateur | Toute personne connectée | Uniquement soi-même                                                                                                                                                                                                                                      |
-| Groupe             | Toute personne connectée | **Création** : on doit en être le seul membre et le seul admin.<br>**Modification** : un admin peut tout changer, s'il reste au moins un admin et que chaque admin est membre. Les autres peuvent seulement s'ajouter eux-mêmes aux membres (rejoindre). |
-| Indisponibilités   | Membres du groupe        | Chacun ajoute ou supprime uniquement les siennes, et seulement s'il est membre                                                                                                                                                                           |
+| Donnée             | Lecture                  | Écriture                                                                                                                                                                                                                                                                                                                                            |
+| ------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Profil utilisateur | Toute personne connectée | Uniquement soi-même                                                                                                                                                                                                                                                                                                                                 |
+| Groupe             | Toute personne connectée | **Création** : on doit en être le seul membre et le seul admin.<br>**Modification** : un admin peut tout changer, s'il reste au moins un admin et que chaque admin est membre. Les autres peuvent seulement s'ajouter eux-mêmes aux membres (rejoindre), ou s'en retirer s'ils ne sont pas admin (quitter).<br>**Suppression** : admins uniquement. |
+| Indisponibilités   | Membres du groupe        | Chacun ajoute ou supprime uniquement les siennes, et seulement s'il est membre. Un admin peut aussi supprimer celles des autres (retrait d'un membre, suppression du groupe).                                                                                                                                                                       |
 
 > ⚠️ Les règles ne sont **pas déployées automatiquement**. Après chaque modification de `firestore.rules`, copie son contenu dans la console Firebase (Firestore Database → Règles → Publier).
 
@@ -165,15 +172,13 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 
 **Limites actuelles**
 
-- Les indisponibilités d'un membre retiré restent enregistrées dans le groupe. Elles sont ignorées dans la vue groupe.
 - Quand un membre est retiré, le groupe reste dans sa liste personnelle (`groupIds`), parce que seul lui peut modifier sa fiche. L'application ignore simplement les groupes dont il n'est plus membre.
-- Un membre ne peut pas encore quitter un groupe de lui-même.
+- De même, quand un groupe est supprimé, il reste dans la liste personnelle des autres membres. L'application ignore les groupes qui n'existent plus.
 - La photo de profil n'est pas encore disponible (avatar neutre).
 
 **Prochaines étapes envisagées**
 
 - Mettre le site en ligne (Firebase Hosting), avec déploiement automatique des règles Firestore.
-- Quitter un groupe.
 - Photo de profil.
 
 ---

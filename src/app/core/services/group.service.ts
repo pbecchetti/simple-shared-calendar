@@ -1,9 +1,11 @@
 import { Injectable } from '@angular/core';
 import {
+  arrayRemove,
   arrayUnion,
   collection,
   doc,
   DocumentData,
+  DocumentReference,
   getDocFromServer,
   getDocsFromServer,
   query,
@@ -40,6 +42,9 @@ export function toGroup(id: string, data: DocumentData | undefined): Group {
 export function isGroupAdmin(group: Group, userId: string | undefined): boolean {
   return !!userId && group.adminIds.includes(userId);
 }
+
+/** Firestore accepts at most 500 writes per batch. */
+const BATCH_LIMIT = 450;
 
 function generateJoinCode(): string {
   return Math.random().toString(36).slice(2, 8).toUpperCase();
@@ -139,6 +144,7 @@ export class GroupService {
     return adminIds;
   }
 
+  /** Admin action: removes a member and erases their unavailabilities. */
   async removeMember(
     group: Group,
     userId: string,
@@ -148,7 +154,60 @@ export class GroupService {
     if (adminIds.length === 0) {
       throw new Error('Un groupe doit garder au moins un admin');
     }
+    await this.deleteUnavailabilities(group.id, userId);
     await updateDoc(doc(firestore, 'groups', group.id), { memberIds, adminIds });
     return { memberIds, adminIds };
+  }
+
+  /**
+   * A member leaves the group: their unavailabilities are erased first,
+   * while they are still allowed to delete them. The last admin cannot leave.
+   */
+  async leaveGroup(group: Group, userId: string): Promise<void> {
+    const isAdmin = group.adminIds.includes(userId);
+    if (isAdmin && group.adminIds.length === 1) {
+      throw new Error('Le dernier admin ne peut pas quitter le groupe');
+    }
+    await this.deleteUnavailabilities(group.id, userId);
+
+    const batch = writeBatch(firestore);
+    batch.update(doc(firestore, 'groups', group.id), {
+      memberIds: group.memberIds.filter((id) => id !== userId),
+      // Plain members only touch memberIds: that's all the security rules let them change.
+      ...(isAdmin ? { adminIds: group.adminIds.filter((id) => id !== userId) } : {}),
+    });
+    batch.update(doc(firestore, 'users', userId), { groupIds: arrayRemove(group.id) });
+    await batch.commit();
+  }
+
+  /**
+   * Admin action: deletes the group and all its unavailabilities.
+   * Other members still list the group id in their profile; deleted groups are
+   * filtered out when their groups are loaded.
+   */
+  async deleteGroup(group: Group, userId: string): Promise<void> {
+    if (!isGroupAdmin(group, userId)) {
+      throw new Error('Seul un admin peut supprimer le groupe');
+    }
+    await this.deleteUnavailabilities(group.id);
+
+    const batch = writeBatch(firestore);
+    batch.delete(doc(firestore, 'groups', group.id));
+    batch.update(doc(firestore, 'users', userId), { groupIds: arrayRemove(group.id) });
+    await batch.commit();
+  }
+
+  /** Deletes a group's unavailabilities, optionally only one user's, in batches. */
+  private async deleteUnavailabilities(groupId: string, userId?: string): Promise<void> {
+    const unavailabilities = collection(firestore, 'groups', groupId, 'unavailabilities');
+    const snapshot = await getDocsFromServer(
+      userId ? query(unavailabilities, where('userId', '==', userId)) : unavailabilities,
+    );
+    const refs: DocumentReference[] = snapshot.docs.map((d) => d.ref);
+    for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
+      const batch = writeBatch(firestore);
+      refs.slice(i, i + BATCH_LIMIT).forEach((ref) => batch.delete(ref));
+      await batch.commit();
+    }
   }
 }

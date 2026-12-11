@@ -6,8 +6,21 @@
     >
       Gérer le groupe
     </a>
+  } @else if (group()) {
+    <button
+      type="button"
+      (click)="leaveGroup()"
+      [disabled]="leaving()"
+      class="rounded-full border border-line bg-card px-4 py-2 text-sm text-muted transition hover:border-danger hover:text-danger disabled:opacity-50"
+    >
+      Quitter le groupe
+    </button>
   }
 </app-page-header>
+
+@if (actionError()) {
+  <p class="error mb-4">{{ actionError() }}</p>
+}
 
 <div class="calendar">
   <div class="month-bar">
