@@ -32,7 +32,8 @@ export class GroupSettingsComponent {
   protected busyMemberId = signal<string | null>(null);
   protected dangerBusy = signal(false);
   protected dangerError = signal('');
-  protected confirmingDelete = signal(false);
+  /** The action waiting for an in-page confirmation, e.g. 'regenerate', 'leave', 'remove:<id>'. */
+  protected confirming = signal<string | null>(null);
   protected deleteConfirmation = signal('');
   protected deleteNameMatches = computed(
     () => this.deleteConfirmation().trim() === (this.group()?.name ?? '').trim(),
@@ -101,14 +102,24 @@ export class GroupSettingsComponent {
     }
   }
 
+  ask(action: string): void {
+    this.error.set('');
+    this.dangerError.set('');
+    this.deleteConfirmation.set('');
+    this.confirming.set(action);
+  }
+
+  cancelConfirm(): void {
+    this.confirming.set(null);
+    this.deleteConfirmation.set('');
+  }
+
   async regenerateCode(): Promise<void> {
     const group = this.group();
-    if (
-      !group ||
-      !confirm('Générer un nouveau code ? L’ancien code ne permettra plus de rejoindre le groupe.')
-    ) {
+    if (!group) {
       return;
     }
+    this.confirming.set(null);
     await this.run(async () => {
       const joinCode = await this.groupService.regenerateJoinCode(group.id);
       this.group.set({ ...group, joinCode });
@@ -123,13 +134,11 @@ export class GroupSettingsComponent {
     }
     const makeAdmin = !this.isMemberAdmin(member.id);
     const isSelf = member.id === this.uid();
-    if (
-      !makeAdmin &&
-      isSelf &&
-      !confirm('Retirer tes droits d’admin ? Tu ne pourras plus gérer ce groupe.')
-    ) {
+    if (!makeAdmin && isSelf && this.confirming() !== `demote:${member.id}`) {
+      this.ask(`demote:${member.id}`);
       return;
     }
+    this.confirming.set(null);
     await this.runForMember(member.id, async () => {
       const adminIds = await this.groupService.setAdmin(group, member.id, makeAdmin);
       this.group.set({ ...group, adminIds });
@@ -142,9 +151,10 @@ export class GroupSettingsComponent {
 
   async removeMember(member: UserProfile): Promise<void> {
     const group = this.group();
-    if (!group || !confirm(`Retirer ${member.name} du groupe ?`)) {
+    if (!group) {
       return;
     }
+    this.confirming.set(null);
     await this.runForMember(member.id, async () => {
       const { memberIds, adminIds } = await this.groupService.removeMember(group, member.id);
       this.group.set({ ...group, memberIds, adminIds });
@@ -155,13 +165,7 @@ export class GroupSettingsComponent {
   async leaveGroup(): Promise<void> {
     const group = this.group();
     const uid = this.uid();
-    if (
-      !group ||
-      !uid ||
-      !confirm(
-        `Quitter le groupe ${group.name} ? Tes indisponibilités dans ce groupe seront effacées.`,
-      )
-    ) {
+    if (!group || !uid) {
       return;
     }
     await this.runDanger(async () => {
@@ -169,17 +173,6 @@ export class GroupSettingsComponent {
       await this.store.reload();
       await this.router.navigate(['/groups']);
     }, 'Impossible de quitter le groupe.');
-  }
-
-  askDelete(): void {
-    this.dangerError.set('');
-    this.deleteConfirmation.set('');
-    this.confirmingDelete.set(true);
-  }
-
-  cancelDelete(): void {
-    this.confirmingDelete.set(false);
-    this.deleteConfirmation.set('');
   }
 
   async deleteGroup(): Promise<void> {

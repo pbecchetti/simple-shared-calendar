@@ -74,13 +74,25 @@
           </button>
         </div>
       </div>
-      <button
-        type="button"
-        (click)="regenerateCode()"
-        class="mt-auto self-start text-sm text-muted underline-offset-4 transition-colors hover:text-accent hover:underline"
-      >
-        Générer un nouveau code
-      </button>
+      @if (confirming() === 'regenerate') {
+        <div class="confirm-box mt-auto">
+          <p class="text-sm">L’ancien code ne permettra plus de rejoindre le groupe.</p>
+          <div class="flex items-center gap-2">
+            <button type="button" (click)="regenerateCode()" class="btn-confirm">
+              Générer un nouveau code
+            </button>
+            <button type="button" (click)="cancelConfirm()" class="btn-cancel">Annuler</button>
+          </div>
+        </div>
+      } @else {
+        <button
+          type="button"
+          (click)="ask('regenerate')"
+          class="mt-auto self-start text-sm text-muted underline-offset-4 transition-colors hover:text-accent hover:underline"
+        >
+          Générer un nouveau code
+        </button>
+      }
     </section>
 
     <!-- Membres -->
@@ -109,27 +121,59 @@
               </span>
             }
 
-            <div class="flex items-center gap-1">
-              <button
-                type="button"
-                (click)="toggleAdmin(member)"
-                [disabled]="busyMemberId() === member.id || isLastAdmin(member.id)"
-                [title]="isLastAdmin(member.id) ? 'Le groupe doit garder au moins un admin' : ''"
-                class="rounded-md px-2 py-1 text-sm text-muted transition-colors hover:bg-black/5 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {{ isMemberAdmin(member.id) ? 'Retirer admin' : 'Nommer admin' }}
-              </button>
-              @if (member.id !== uid()) {
+            @if (confirming() === 'demote:' + member.id) {
+              <div class="confirm-inline">
+                <span class="text-sm"
+                  >Retirer tes droits d’admin ? Tu ne pourras plus gérer ce groupe.</span
+                >
+                <button
+                  type="button"
+                  (click)="toggleAdmin(member)"
+                  [disabled]="busyMemberId() === member.id"
+                  class="btn-confirm"
+                >
+                  Retirer mes droits
+                </button>
+                <button type="button" (click)="cancelConfirm()" class="btn-cancel">Annuler</button>
+              </div>
+            } @else if (confirming() === 'remove:' + member.id) {
+              <div class="confirm-inline">
+                <span class="text-sm">
+                  Retirer {{ member.name }} ? Ses indisponibilités dans ce groupe seront effacées.
+                </span>
                 <button
                   type="button"
                   (click)="removeMember(member)"
                   [disabled]="busyMemberId() === member.id"
-                  class="rounded-md px-2 py-1 text-sm text-danger/80 transition-colors hover:bg-danger/10 hover:text-danger disabled:opacity-40"
+                  class="btn-confirm"
                 >
                   Retirer
                 </button>
-              }
-            </div>
+                <button type="button" (click)="cancelConfirm()" class="btn-cancel">Annuler</button>
+              </div>
+            } @else {
+              <div class="flex items-center gap-1">
+                <button
+                  type="button"
+                  (click)="toggleAdmin(member)"
+                  [disabled]="busyMemberId() === member.id || isLastAdmin(member.id)"
+                  [title]="isLastAdmin(member.id) ? 'Le groupe doit garder au moins un admin' : ''"
+                  class="rounded-md px-2 py-1 text-sm text-muted transition-colors hover:bg-black/5 hover:text-accent disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {{ isMemberAdmin(member.id) ? 'Retirer admin' : 'Nommer admin' }}
+                </button>
+                @if (member.id !== uid()) {
+                  <button
+                    type="button"
+                    (click)="ask('remove:' + member.id)"
+                    [disabled]="busyMemberId() === member.id"
+                    class="rounded-md px-2 py-1 text-sm text-danger/80 transition-colors hover:bg-danger/10 hover:text-danger disabled:opacity-40"
+                  >
+                    Retirer
+                  </button>
+                }
+              </div>
+            }
           </li>
         }
       </ul>
@@ -151,14 +195,35 @@
               }
             </p>
           </div>
-          <button
-            type="button"
-            (click)="leaveGroup()"
-            [disabled]="dangerBusy() || isLastAdmin(uid() ?? '')"
-            class="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-danger hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Quitter
-          </button>
+          @if (confirming() === 'leave') {
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                (click)="leaveGroup()"
+                [disabled]="dangerBusy()"
+                class="btn-confirm"
+              >
+                {{ dangerBusy() ? 'Départ…' : 'Quitter définitivement' }}
+              </button>
+              <button
+                type="button"
+                (click)="cancelConfirm()"
+                [disabled]="dangerBusy()"
+                class="btn-cancel"
+              >
+                Annuler
+              </button>
+            </div>
+          } @else {
+            <button
+              type="button"
+              (click)="ask('leave')"
+              [disabled]="dangerBusy() || isLastAdmin(uid() ?? '')"
+              class="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-danger hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Quitter
+            </button>
+          }
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-4 pt-4">
@@ -168,10 +233,10 @@
               Le groupe et toutes les indisponibilités de ses membres seront effacés définitivement.
             </p>
           </div>
-          @if (!confirmingDelete()) {
+          @if (confirming() !== 'delete') {
             <button
               type="button"
-              (click)="askDelete()"
+              (click)="ask('delete')"
               [disabled]="dangerBusy()"
               class="rounded-full bg-danger px-4 py-2 text-sm font-medium text-white transition hover:bg-danger/90 disabled:opacity-50"
             >
@@ -180,7 +245,7 @@
           }
         </div>
 
-        @if (confirmingDelete()) {
+        @if (confirming() === 'delete') {
           <form (ngSubmit)="deleteGroup()" class="space-y-3 pt-4">
             <label class="block">
               <span class="text-sm">
@@ -204,7 +269,7 @@
               </button>
               <button
                 type="button"
-                (click)="cancelDelete()"
+                (click)="cancelConfirm()"
                 [disabled]="dangerBusy()"
                 class="rounded-full px-4 py-2 text-sm text-muted transition hover:text-ink"
               >

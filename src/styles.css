@@ -40,3 +40,20 @@ body {
 .error {
   @apply text-sm text-danger;
 }
+
+/* In-page confirmation (replaces the browser's confirm() dialogs) */
+.btn-confirm {
+  @apply rounded-full bg-danger px-4 py-1.5 text-sm font-medium text-white transition hover:bg-danger/90 disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+.btn-cancel {
+  @apply rounded-full px-3 py-1.5 text-sm text-muted transition hover:text-ink disabled:opacity-50;
+}
+
+.confirm-box {
+  @apply flex flex-col gap-3 rounded-xl border border-danger/30 bg-danger/5 p-4;
+}
+
+.confirm-inline {
+  @apply flex w-full flex-wrap items-center gap-2 rounded-xl border border-danger/30 bg-danger/5 px-3 py-2;
+}
