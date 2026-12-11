@@ -2,7 +2,7 @@
 
 Un calendrier partagé pour trouver les jours où tout le monde est disponible. Il est pensé pour un groupe de musique : chaque membre indique les jours où il est indisponible, et le manager du groupe a une vue d'ensemble.
 
-L'application est faite avec Angular et Firebase (Authentification Google et base de données Firestore).
+L'application est faite avec Angular et Firebase (authentification Google ou Facebook et base de données Firestore).
 
 ---
 
@@ -35,7 +35,7 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 
 | Action                                                                  | Membre | Admin |
 | ----------------------------------------------------------------------- | :----: | :---: |
-| Se connecter avec un compte Google                                      |   ✅   |  ✅   |
+| Se connecter avec un compte Google ou Facebook                          |   ✅   |  ✅   |
 | Modifier son nom affiché (Mon profil)                                   |   ✅   |  ✅   |
 | Créer un nouveau groupe (on en devient admin)                           |   ✅   |  ✅   |
 | Rejoindre un groupe avec un code d'invitation                           |   ✅   |  ✅   |
@@ -107,9 +107,15 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 - En vue Groupe, un clic sur un jour ne modifie rien.
 - Seuls les membres actuels sont comptés.
 
+### Connexion
+
+- On se connecte avec un compte **Google** ou **Facebook**.
+- Un seul compte par adresse e-mail : si l'adresse a déjà servi avec une autre méthode, l'application demande de se connecter avec celle-ci. Le compte Facebook (ou Google) est alors relié automatiquement, et les deux méthodes mènent ensuite au même compte, avec les mêmes groupes et indisponibilités.
+- Un compte Facebook sans adresse e-mail fonctionne aussi, mais ne pourra pas être relié à un compte Google.
+
 ### Profil
 
-- À la première connexion, le nom affiché est celui du compte Google. Il peut être modifié dans **Mon profil**, et il n'est plus écrasé aux connexions suivantes.
+- À la première connexion, le nom affiché est celui du compte Google ou Facebook. Il peut être modifié dans **Mon profil**, et il n'est plus écrasé aux connexions suivantes.
 - Ce nom est celui que voient les admins dans la liste des membres.
 
 ---
@@ -120,7 +126,7 @@ Le menu à gauche est présent sur toutes les pages, sauf la page de connexion. 
 
 | Adresse               | Page                  | Accès                                      |
 | --------------------- | --------------------- | ------------------------------------------ |
-| `/signin`             | Connexion Google      | Tout le monde                              |
+| `/signin`             | Connexion             | Tout le monde                              |
 | `/groups`             | Accueil : mes groupes | Connecté                                   |
 | `/groups/new`         | Créer un groupe       | Connecté                                   |
 | `/groups/join`        | Rejoindre un groupe   | Connecté                                   |
@@ -139,7 +145,7 @@ Une personne non connectée est redirigée vers `/signin`.
 ```
 users/{userId}
   name        nom affiché
-  email       email Google
+  email       email du compte Google ou Facebook
   groupIds    groupes rejoints
 
 groups/{groupId}
@@ -184,6 +190,14 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 ---
 
 ## Développement
+
+### Configurer la connexion Facebook
+
+1. Sur [Meta for Developers](https://developers.facebook.com/apps), créer une app de type « Authentifier et demander des données aux utilisateurs avec Facebook Login ».
+2. Copier l'**ID de l'app** et la **clé secrète** (Paramètres > Paramètres généraux).
+3. Dans la console Firebase, Authentication > Sign-in method > **Facebook** : activer, coller l'ID et la clé, puis copier l'**URI de redirection OAuth** affichée.
+4. Dans Meta, Facebook Login > Paramètres : coller cette URI dans **URI de redirection OAuth valides**.
+5. Tant que l'app Meta est en mode développement, seuls les comptes ajoutés comme testeurs peuvent se connecter. Pour l'ouvrir à tous, Meta demande une URL de politique de confidentialité et une URL de suppression des données.
 
 ### Lancer le projet
 
