@@ -14,7 +14,7 @@
 @if (loading()) {
   <p class="font-serif text-lg text-muted italic">Chargement du groupe</p>
 } @else if (!isAdmin()) {
-  <div class="card max-w-2xl p-8">
+  <div class="card max-w-2xl p-5 sm:p-8">
     <p>Seuls les admins de ce groupe peuvent le gérer.</p>
     @if (error()) {
       <p class="error mt-4">{{ error() }}</p>
@@ -27,7 +27,7 @@
 
   <div class="grid max-w-5xl gap-6 lg:grid-cols-2">
     <!-- Réglages -->
-    <form (ngSubmit)="saveSettings()" class="card space-y-6 p-7">
+    <form (ngSubmit)="saveSettings()" class="card space-y-6 p-5 sm:p-7">
       <h2 class="label-caps">Réglages</h2>
 
       <label class="block">
@@ -57,7 +57,7 @@
     </form>
 
     <!-- Invitation -->
-    <section class="card flex flex-col gap-6 p-7">
+    <section class="card flex flex-col gap-6 p-5 sm:p-7">
       <h2 class="label-caps">Invitation</h2>
       <div>
         <span class="text-sm text-muted">Code à partager</span>
@@ -96,7 +96,7 @@
     </section>
 
     <!-- Membres -->
-    <section class="card p-7 lg:col-span-2">
+    <section class="card p-5 sm:p-7 lg:col-span-2">
       <h2 class="label-caps mb-4">Membres · {{ members().length }}</h2>
 
       <ul class="divide-y divide-line">
@@ -180,7 +180,7 @@
     </section>
 
     <!-- Zone sensible -->
-    <section class="card border-danger/30 p-7 lg:col-span-2">
+    <section class="card border-danger/30 p-5 sm:p-7 lg:col-span-2">
       <h2 class="label-caps mb-4 text-danger">Zone sensible</h2>
 
       <div class="divide-y divide-line">

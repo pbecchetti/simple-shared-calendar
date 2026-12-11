@@ -124,6 +124,8 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 
 Le menu à gauche est présent sur toutes les pages, sauf la page de connexion. Changer de page ne recharge pas le navigateur.
 
+Sur téléphone (écran de moins de 768 px), le menu est replié : le bouton ☰ en haut à gauche l'ouvre par-dessus la page. Il se referme en choisissant une page, en touchant à côté ou avec Échap. Le calendrier se resserre pour tenir sur 7 colonnes étroites.
+
 | Adresse               | Page                  | Accès                                      |
 | --------------------- | --------------------- | ------------------------------------------ |
 | `/signin`             | Connexion             | Tout le monde                              |

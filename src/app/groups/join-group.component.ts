@@ -14,7 +14,7 @@ import { PageHeaderComponent } from '../layout/page-header.component';
       subtitle="Saisis le code que l’on t’a partagé"
     />
 
-    <form (ngSubmit)="joinGroup()" class="card max-w-2xl space-y-8 p-8">
+    <form (ngSubmit)="joinGroup()" class="card max-w-2xl space-y-8 p-5 sm:p-8">
       <label class="block">
         <span class="label-caps">Code d'invitation</span>
         <input

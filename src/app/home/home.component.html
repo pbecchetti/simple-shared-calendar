@@ -117,7 +117,7 @@
         <span class="day-number">{{ day.dayNumber }}</span>
         @if (mode() === 'mine') {
           @if (day.isUnavailable) {
-            <span class="day-tag">Indispo</span>
+            <span class="day-tag day-tag-long">Indispo</span>
           }
         } @else if (day.unavailableCount > 0) {
           <span class="day-tag">{{ day.unavailableCount }}/{{ memberCount() }}</span>
@@ -127,8 +127,10 @@
   </div>
 
   @if (selectedDay(); as day) {
-    <section class="card mt-6 p-6">
-      <div class="mb-4 flex items-baseline justify-between gap-4 border-b border-line pb-3">
+    <section class="card mt-6 p-4 sm:p-6">
+      <div
+        class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 border-b border-line pb-3"
+      >
         <h3 class="font-serif text-2xl">{{ day.label }}</h3>
         <span class="status-pill" [class]="day.status">
           @switch (day.status) {

@@ -13,7 +13,7 @@ import { PageHeaderComponent } from '../layout/page-header.component';
       subtitle="Ce nom est celui que voient les autres membres de tes groupes"
     />
 
-    <form (ngSubmit)="save()" class="card max-w-2xl space-y-8 p-8">
+    <form (ngSubmit)="save()" class="card max-w-2xl space-y-8 p-5 sm:p-8">
       <div class="flex items-center gap-4">
         <img src="avatar.svg" alt="Avatar" class="h-16 w-16 rounded-full" />
         <p class="font-serif text-muted italic">La photo de profil arrivera plus tard</p>

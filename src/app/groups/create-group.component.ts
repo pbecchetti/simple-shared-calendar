@@ -14,7 +14,7 @@ import { PageHeaderComponent } from '../layout/page-header.component';
       subtitle="Donne-lui un nom, puis partage le code d’invitation"
     />
 
-    <form (ngSubmit)="createGroup()" class="card max-w-2xl space-y-8 p-8">
+    <form (ngSubmit)="createGroup()" class="card max-w-2xl space-y-8 p-5 sm:p-8">
       <label class="block">
         <span class="label-caps">Nom du groupe</span>
         <input name="name" [(ngModel)]="name" placeholder="Vacances d’été" class="field" />
