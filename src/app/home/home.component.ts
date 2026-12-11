@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Auth, user } from '@angular/fire/auth';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import {
   startOfMonth,
   endOfMonth,
@@ -19,6 +19,7 @@ import { fr } from 'date-fns/locale';
 import { UnavailabilityService } from '../core/services/unavailability.service';
 import { Group, GroupService, isGroupAdmin } from '../core/services/group.service';
 import { UserService } from '../core/services/user.service';
+import { GroupStore } from '../core/services/group-store.service';
 import { PageHeaderComponent } from '../layout/page-header.component';
 import { dayStatus, unavailableMembersByDay } from './group-availability';
 
@@ -43,9 +44,11 @@ export class HomeComponent {
   private unavailabilityService = inject(UnavailabilityService);
   private groupService = inject(GroupService);
   private userService = inject(UserService);
+  private store = inject(GroupStore);
+  private router = inject(Router);
   private currentUser = toSignal(user(this.auth), { initialValue: undefined });
 
-  private group = signal<Group | null>(null);
+  protected group = signal<Group | null>(null);
   groupName = computed(() => this.group()?.name ?? '');
   isAdmin = computed(() => {
     const group = this.group();
@@ -68,6 +71,8 @@ export class HomeComponent {
   private memberNames = signal<Map<string, string>>(new Map());
   groupLoading = signal(false);
   selectedDate = signal<string | null>(null);
+  leaving = signal(false);
+  actionError = signal('');
 
   memberCount = computed(() => this.group()?.memberIds.length ?? 0);
   threshold = computed(() => this.group()?.unavailabilityThreshold ?? 1);
@@ -164,6 +169,32 @@ export class HomeComponent {
         format(this.gridEnd(), 'yyyy-MM-dd'),
       );
     });
+  }
+
+  async leaveGroup() {
+    const group = this.group();
+    const uid = this.currentUser()?.uid;
+    if (
+      !group ||
+      !uid ||
+      !confirm(
+        `Quitter le groupe ${group.name} ? Tes indisponibilités dans ce groupe seront effacées.`,
+      )
+    ) {
+      return;
+    }
+    this.actionError.set('');
+    this.leaving.set(true);
+    try {
+      await this.groupService.leaveGroup(group, uid);
+      await this.store.reload();
+      await this.router.navigate(['/groups']);
+    } catch (error) {
+      console.error('leaveGroup failed', error);
+      this.actionError.set('Impossible de quitter le groupe.');
+    } finally {
+      this.leaving.set(false);
+    }
   }
 
   setMode(mode: CalendarMode) {

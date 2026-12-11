@@ -20,6 +20,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid in adminsOf(group);
     }
 
+    function isAdmin(groupId) {
+      return isAdminOf(get(/databases/$(database)/documents/groups/$(groupId)).data);
+    }
+
     match /users/{userId} {
       allow read: if isSignedIn();
       allow write: if isSignedIn() && request.auth.uid == userId;
@@ -35,7 +39,8 @@ service cloud.firestore {
 
       // Admins can change the group, as long as every admin stays a member
       // and at least one admin remains.
-      // Anyone else may only add themselves to memberIds (joining with the code).
+      // Anyone else may only add themselves to memberIds (joining with the code)
+      // or, if they are not admin, remove themselves from it (leaving the group).
       allow update: if isAdminOf(resource.data) &&
           adminsOf(request.resource.data).size() > 0 &&
           request.resource.data.memberIds.hasAll(adminsOf(request.resource.data))
@@ -43,14 +48,20 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds']) &&
           request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
           request.resource.data.memberIds.removeAll(resource.data.memberIds)
-            .hasOnly([request.auth.uid]);
+            .hasOnly([request.auth.uid])
+        || isSignedIn() &&
+          !(request.auth.uid in adminsOf(resource.data)) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds']) &&
+          request.resource.data.memberIds == resource.data.memberIds.removeAll([request.auth.uid]);
 
-      allow delete: if false;
+      allow delete: if isAdminOf(resource.data);
 
       match /unavailabilities/{docId} {
         allow read: if isMember(groupId);
         allow create: if isMember(groupId) && request.auth.uid == request.resource.data.userId;
-        allow delete: if isMember(groupId) && request.auth.uid == resource.data.userId;
+        // Members delete their own; admins may delete anyone's (removing a member, deleting the group).
+        allow delete: if isMember(groupId) &&
+          (request.auth.uid == resource.data.userId || isAdmin(groupId));
       }
     }
   }

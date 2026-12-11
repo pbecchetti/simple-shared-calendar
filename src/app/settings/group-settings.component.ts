@@ -30,6 +30,13 @@ export class GroupSettingsComponent {
   protected settingsSaved = signal(false);
   protected codeCopied = signal(false);
   protected busyMemberId = signal<string | null>(null);
+  protected dangerBusy = signal(false);
+  protected dangerError = signal('');
+  protected confirmingDelete = signal(false);
+  protected deleteConfirmation = signal('');
+  protected deleteNameMatches = computed(
+    () => this.deleteConfirmation().trim() === (this.group()?.name ?? '').trim(),
+  );
 
   protected uid = computed(() => this.store.currentUser()?.uid);
   protected isAdmin = computed(() => {
@@ -143,6 +150,68 @@ export class GroupSettingsComponent {
       this.group.set({ ...group, memberIds, adminIds });
       this.members.update((members) => members.filter((m) => m.id !== member.id));
     });
+  }
+
+  async leaveGroup(): Promise<void> {
+    const group = this.group();
+    const uid = this.uid();
+    if (
+      !group ||
+      !uid ||
+      !confirm(
+        `Quitter le groupe ${group.name} ? Tes indisponibilités dans ce groupe seront effacées.`,
+      )
+    ) {
+      return;
+    }
+    await this.runDanger(async () => {
+      await this.groupService.leaveGroup(group, uid);
+      await this.store.reload();
+      await this.router.navigate(['/groups']);
+    }, 'Impossible de quitter le groupe.');
+  }
+
+  askDelete(): void {
+    this.dangerError.set('');
+    this.deleteConfirmation.set('');
+    this.confirmingDelete.set(true);
+  }
+
+  cancelDelete(): void {
+    this.confirmingDelete.set(false);
+    this.deleteConfirmation.set('');
+  }
+
+  async deleteGroup(): Promise<void> {
+    const group = this.group();
+    const uid = this.uid();
+    if (!group || !uid || !this.deleteNameMatches()) {
+      return;
+    }
+    await this.runDanger(async () => {
+      await this.groupService.deleteGroup(group, uid);
+      await this.store.reload();
+      await this.router.navigate(['/groups']);
+    }, 'Impossible de supprimer le groupe.');
+  }
+
+  /** Like run(), but shows the error next to the danger-zone buttons. */
+  private async runDanger(action: () => Promise<void>, message: string): Promise<void> {
+    this.dangerError.set('');
+    this.dangerBusy.set(true);
+    try {
+      await action();
+    } catch (error) {
+      console.error(message, error);
+      const denied = (error as { code?: string }).code === 'permission-denied';
+      this.dangerError.set(
+        denied
+          ? `${message} Accès refusé par Firestore : vérifie que les dernières règles sont publiées.`
+          : message,
+      );
+    } finally {
+      this.dangerBusy.set(false);
+    }
   }
 
   private async load(groupId: string): Promise<void> {
