@@ -1,6 +1,8 @@
 <app-page-header
   eyebrow="Gérer le groupe"
   [title]="group()?.name ?? 'Groupe'"
+  [bannerSrc]="bannerSrc()"
+  [bannerPending]="!bannerSrc()"
   subtitle="Réglages, invitation et membres"
 >
   <a
@@ -93,6 +95,65 @@
           Générer un nouveau code
         </button>
       }
+    </section>
+
+    <!-- Bannière -->
+    <section class="card p-5 sm:p-7 lg:col-span-2">
+      <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 class="label-caps">Bannière</h2>
+        <p class="text-sm text-muted">Affichée en haut du calendrier, pour tous les membres</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        @for (preset of presets; track preset.id) {
+          <button
+            type="button"
+            (click)="pickBanner(preset.id)"
+            [disabled]="bannerBusy()"
+            [attr.aria-pressed]="group()?.banner === preset.id"
+            class="banner-choice"
+            [class.banner-choice-active]="group()?.banner === preset.id"
+          >
+            <img [src]="preset.src" alt="" class="h-14 w-full rounded-lg object-cover" />
+            <span class="text-sm">{{ preset.label }}</span>
+          </button>
+        }
+
+        @if (group()?.banner === customBanner && bannerSrc()) {
+          <div class="banner-choice banner-choice-active" aria-current="true">
+            <img [src]="bannerSrc()" alt="" class="h-14 w-full rounded-lg object-cover" />
+            <span class="text-sm">Ton image</span>
+          </div>
+        }
+
+        <label
+          class="banner-choice cursor-pointer justify-center border-dashed text-muted hover:text-accent"
+          [class.pointer-events-none]="bannerBusy()"
+          [class.opacity-50]="bannerBusy()"
+        >
+          <input
+            type="file"
+            accept="image/*"
+            class="sr-only"
+            [disabled]="bannerBusy()"
+            (change)="uploadBanner($event)"
+          />
+          <span class="flex h-14 items-center font-serif text-3xl leading-none">+</span>
+          <span class="text-sm">
+            {{ group()?.banner === customBanner ? 'Changer d’image' : 'Envoyer une image' }}
+          </span>
+        </label>
+      </div>
+
+      @if (bannerBusy()) {
+        <p class="mt-4 text-sm text-muted">Enregistrement de la bannière…</p>
+      }
+      @if (bannerError()) {
+        <p class="error mt-4">{{ bannerError() }}</p>
+      }
+      <p class="mt-4 text-sm text-muted">
+        Ton image est recadrée au centre en format bandeau. Une photo en largeur rend le mieux.
+      </p>
     </section>
 
     <!-- Membres -->

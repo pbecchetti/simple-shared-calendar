@@ -5,11 +5,18 @@ import { Component, input } from '@angular/core';
   selector: 'app-page-header',
   template: `
     @if (banner()) {
-      <img
-        src="banner.svg"
-        alt=""
-        class="mb-4 h-20 w-full rounded-2xl object-cover shadow-sm sm:mb-6 sm:h-24 md:h-32"
-      />
+      @if (bannerPending()) {
+        <div
+          class="mb-4 h-20 w-full rounded-2xl bg-sidebar sm:mb-6 sm:h-24 md:h-32"
+          aria-hidden="true"
+        ></div>
+      } @else {
+        <img
+          [src]="bannerSrc() || 'banners/mosaique.svg'"
+          alt=""
+          class="mb-4 h-20 w-full rounded-2xl object-cover shadow-sm sm:mb-6 sm:h-24 md:h-32"
+        />
+      }
     }
     <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
       <div class="min-w-0">
@@ -32,8 +39,12 @@ import { Component, input } from '@angular/core';
   `,
 })
 export class PageHeaderComponent {
-  /** Set to false to hide the music banner on a page. */
+  /** Set to false to hide the banner on a page. */
   banner = input(true);
+  /** Image to show in the banner; the default mosaic when empty. */
+  bannerSrc = input<string | null>(null);
+  /** Keeps the banner's space empty while a group's banner is loading. */
+  bannerPending = input(false);
   eyebrow = input('');
   title = input.required<string>();
   subtitle = input('');

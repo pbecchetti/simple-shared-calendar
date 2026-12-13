@@ -49,6 +49,7 @@ export class HomeComponent {
   private currentUser = toSignal(user(this.auth), { initialValue: undefined });
 
   protected group = signal<Group | null>(null);
+  protected bannerSrc = signal<string | null>(null);
   groupName = computed(() => this.group()?.name ?? '');
   isAdmin = computed(() => {
     const group = this.group();
@@ -144,7 +145,18 @@ export class HomeComponent {
       const groupId = this.groupId();
       this.selectedMode.set('mine');
       this.selectedDate.set(null);
-      this.groupService.getGroup(groupId).then((group) => this.group.set(group));
+      this.bannerSrc.set(null);
+      this.groupService.getGroup(groupId).then((group) => {
+        this.group.set(group);
+        this.groupService
+          .getBannerSrc(group)
+          .then((src) => {
+            if (this.group()?.id === group.id) {
+              this.bannerSrc.set(src);
+            }
+          })
+          .catch((error: unknown) => console.error('banner load failed', error));
+      });
     });
 
     // Admins: member names, loaded once per group.

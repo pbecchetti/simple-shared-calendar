@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { CUSTOM_BANNER, PRESET_BANNERS, presetBannerSrc, resizeBanner } from '../core/banners';
 import { GroupStore } from '../core/services/group-store.service';
 import { Group, GroupService, isGroupAdmin } from '../core/services/group.service';
 import { UserProfile, UserService } from '../core/services/user.service';
@@ -30,6 +31,15 @@ export class GroupSettingsComponent {
   protected savingSettings = signal(false);
   protected settingsSaved = signal(false);
   protected codeCopied = signal(false);
+
+  protected readonly presets = PRESET_BANNERS.map((banner) => ({
+    ...banner,
+    src: presetBannerSrc(banner.id),
+  }));
+  protected readonly customBanner = CUSTOM_BANNER;
+  protected bannerSrc = signal<string | null>(null);
+  protected bannerBusy = signal(false);
+  protected bannerError = signal('');
   protected busyMemberId = signal<string | null>(null);
   protected dangerBusy = signal(false);
   protected dangerError = signal('');
@@ -113,6 +123,55 @@ export class GroupSettingsComponent {
   cancelConfirm(): void {
     this.confirming.set(null);
     this.deleteConfirmation.set('');
+  }
+
+  async pickBanner(bannerId: string): Promise<void> {
+    const group = this.group();
+    if (!group || group.banner === bannerId) {
+      return;
+    }
+    await this.runBanner(async () => {
+      await this.groupService.setPresetBanner(group, bannerId);
+      const updated = { ...group, banner: bannerId };
+      this.group.set(updated);
+      this.bannerSrc.set(presetBannerSrc(bannerId));
+    });
+  }
+
+  async uploadBanner(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    const group = this.group();
+    if (!file || !group) {
+      return;
+    }
+    await this.runBanner(async () => {
+      const image = await resizeBanner(file);
+      await this.groupService.uploadBanner(group.id, image);
+      this.group.set({ ...group, banner: CUSTOM_BANNER });
+      this.bannerSrc.set(image);
+    });
+  }
+
+  private async runBanner(action: () => Promise<void>): Promise<void> {
+    this.bannerError.set('');
+    this.bannerBusy.set(true);
+    try {
+      await action();
+    } catch (error) {
+      console.error('banner update failed', error);
+      const denied = (error as { code?: string }).code === 'permission-denied';
+      this.bannerError.set(
+        denied
+          ? 'Accès refusé par Firestore : vérifie que les dernières règles sont publiées.'
+          : error instanceof Error && !('code' in error)
+            ? error.message
+            : 'Impossible de changer la bannière.',
+      );
+    } finally {
+      this.bannerBusy.set(false);
+    }
   }
 
   async regenerateCode(): Promise<void> {
@@ -214,6 +273,7 @@ export class GroupSettingsComponent {
     try {
       const group = await this.groupService.getGroup(groupId);
       this.group.set(group);
+      this.bannerSrc.set(await this.groupService.getBannerSrc(group));
       this.name.set(group.name);
       this.threshold.set(group.unavailabilityThreshold);
       this.members.set(await this.userService.getProfiles(group.memberIds));

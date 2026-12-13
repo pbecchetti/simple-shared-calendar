@@ -10,9 +10,11 @@ import {
   getDocsFromServer,
   query,
   updateDoc,
+  serverTimestamp,
   where,
   writeBatch,
 } from 'firebase/firestore';
+import { CUSTOM_BANNER, DEFAULT_BANNER, presetBannerSrc } from '../banners';
 import { firestore } from '../firebase';
 
 export interface Group {
@@ -23,6 +25,8 @@ export interface Group {
   memberIds: string[];
   /** Users who manage the group. Groups created before roles existed fall back to their first member. */
   adminIds: string[];
+  /** A preset banner id, or CUSTOM_BANNER when an admin uploaded an image. */
+  banner: string;
 }
 
 export function toGroup(id: string, data: DocumentData | undefined): Group {
@@ -36,6 +40,7 @@ export function toGroup(id: string, data: DocumentData | undefined): Group {
     unavailabilityThreshold: (data?.['unavailabilityThreshold'] as number | undefined) ?? 1,
     memberIds,
     adminIds,
+    banner: (data?.['banner'] as string | undefined) ?? DEFAULT_BANNER,
   };
 }
 
@@ -123,6 +128,33 @@ export class GroupService {
     await updateDoc(doc(firestore, 'groups', groupId), settings);
   }
 
+  /** Image source for the group's banner: a preset SVG, or the uploaded image. */
+  async getBannerSrc(group: Group): Promise<string> {
+    if (group.banner !== CUSTOM_BANNER) {
+      return presetBannerSrc(group.banner);
+    }
+    const snap = await getDocFromServer(bannerDoc(group.id));
+    return (snap.data()?.['image'] as string | undefined) ?? presetBannerSrc(DEFAULT_BANNER);
+  }
+
+  /** Picks one of the preset banners, deleting an uploaded image if there was one. */
+  async setPresetBanner(group: Group, bannerId: string): Promise<void> {
+    const batch = writeBatch(firestore);
+    batch.update(doc(firestore, 'groups', group.id), { banner: bannerId });
+    if (group.banner === CUSTOM_BANNER) {
+      batch.delete(bannerDoc(group.id));
+    }
+    await batch.commit();
+  }
+
+  /** Saves an uploaded banner (a JPEG data URL from resizeBanner) and selects it. */
+  async uploadBanner(groupId: string, image: string): Promise<void> {
+    const batch = writeBatch(firestore);
+    batch.set(bannerDoc(groupId), { image, updatedAt: serverTimestamp() });
+    batch.update(doc(firestore, 'groups', groupId), { banner: CUSTOM_BANNER });
+    await batch.commit();
+  }
+
   async regenerateJoinCode(groupId: string): Promise<string> {
     const joinCode = generateJoinCode();
     await updateDoc(doc(firestore, 'groups', groupId), { joinCode });
@@ -192,6 +224,9 @@ export class GroupService {
     await this.deleteUnavailabilities(group.id);
 
     const batch = writeBatch(firestore);
+    if (group.banner === CUSTOM_BANNER) {
+      batch.delete(bannerDoc(group.id));
+    }
     batch.delete(doc(firestore, 'groups', group.id));
     batch.update(doc(firestore, 'users', userId), { groupIds: arrayRemove(group.id) });
     await batch.commit();
@@ -210,4 +245,9 @@ export class GroupService {
       await batch.commit();
     }
   }
+}
+
+/** The uploaded banner lives in its own document, so loading a group stays light. */
+function bannerDoc(groupId: string): DocumentReference {
+  return doc(firestore, 'groups', groupId, 'banner', 'image');
 }

@@ -1,6 +1,6 @@
 # Simple Shared Calendar
 
-Un calendrier partagé pour trouver les jours où tout le monde est disponible. Il est pensé pour un groupe de musique : chaque membre indique les jours où il est indisponible, et le manager du groupe a une vue d'ensemble.
+Un calendrier partagé pour trouver les jours où tout le monde est disponible. Il convient à tout groupe qui se retrouve régulièrement : groupe de musique, troupe de théâtre, équipe de sport, association, amis… Chaque membre indique les jours où il est indisponible, et les admins du groupe ont une vue d'ensemble.
 
 L'application est faite avec Angular et Firebase (authentification Google ou Facebook et base de données Firestore).
 
@@ -22,10 +22,10 @@ L'application est faite avec Angular et Firebase (authentification Google ou Fac
 
 Les rôles sont définis **par groupe**. Une même personne peut être admin d'un groupe et simple membre d'un autre.
 
-| Rôle       | Qui ?                                                                        |
-| ---------- | ---------------------------------------------------------------------------- |
-| **Membre** | Toute personne qui a créé un groupe ou l'a rejoint avec son code.            |
-| **Admin**  | Un membre qui gère le groupe, par exemple le manager. Il y en a au moins un. |
+| Rôle       | Qui ?                                                                                                                   |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **Membre** | Toute personne qui a créé un groupe ou l'a rejoint avec son code.                                                       |
+| **Admin**  | Un membre qui gère le groupe, par exemple le manager, le coach ou le président de l'association. Il y en a au moins un. |
 
 Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **Admin** apparaît sur les groupes que l'on gère.
 
@@ -46,6 +46,7 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 | Renommer le groupe                                                      |        |  ✅   |
 | Modifier le seuil d'indisponibilité                                     |        |  ✅   |
 | Générer un nouveau code d'invitation                                    |        |  ✅   |
+| Changer la bannière du groupe (10 au choix, ou sa propre image)         |        |  ✅   |
 | Voir la liste des membres (nom et email)                                |        |  ✅   |
 | Nommer un membre admin, ou lui retirer ce rôle                          |        |  ✅   |
 | Retirer un membre du groupe                                             |        |  ✅   |
@@ -113,6 +114,13 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 - Un seul compte par adresse e-mail : si l'adresse a déjà servi avec une autre méthode, l'application demande de se connecter avec celle-ci. Le compte Facebook (ou Google) est alors relié automatiquement, et les deux méthodes mènent ensuite au même compte, avec les mêmes groupes et indisponibilités.
 - Un compte Facebook sans adresse e-mail fonctionne aussi, mais ne pourra pas être relié à un compte Google.
 
+### Bannière
+
+- Chaque groupe a sa bannière, affichée en haut de son calendrier et de ses réglages, pour tous les membres. Les autres pages gardent la bannière par défaut (Mosaïque).
+- Un admin la change dans **Gérer le groupe → Bannière** : 10 bannières au choix : 7 à thème (Sport, Musique, Théâtre, Entre amis, Anniversaire, Jeux, Vacances) et 3 neutres (Mosaïque, Montagnes, Nuit étoilée), ou une image envoyée depuis son appareil.
+- Une image envoyée est recadrée au centre au format 1600 × 400 et compressée en JPEG dans le navigateur, puis enregistrée dans Firestore (pas besoin de Firebase Storage). Elle ne doit pas dépasser environ 500 Ko une fois compressée.
+- Choisir une bannière de la liste supprime l'image envoyée.
+
 ### Profil
 
 - À la première connexion, le nom affiché est celui du compte Google ou Facebook. Il peut être modifié dans **Mon profil**, et il n'est plus écrasé aux connexions suivantes.
@@ -161,6 +169,11 @@ groups/{groupId}
   unavailabilityThreshold  seuil d'indisponibilité
   memberIds                membres
   adminIds                 admins (absent sur les anciens groupes)
+  banner                   bannière choisie (id de la liste, ou "custom" pour une image envoyée)
+
+groups/{groupId}/banner/image
+  image       image envoyée, en JPEG (data URL)
+  updatedAt   date d'envoi
 
 groups/{groupId}/unavailabilities/{date_userId}
   userId      qui est indisponible
@@ -175,6 +188,7 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 | ------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Profil utilisateur | Toute personne connectée | Uniquement soi-même                                                                                                                                                                                                                                                                                                                                 |
 | Groupe             | Toute personne connectée | **Création** : on doit en être le seul membre et le seul admin.<br>**Modification** : un admin peut tout changer, s'il reste au moins un admin et que chaque admin est membre. Les autres peuvent seulement s'ajouter eux-mêmes aux membres (rejoindre), ou s'en retirer s'ils ne sont pas admin (quitter).<br>**Suppression** : admins uniquement. |
+| Image de bannière  | Membres du groupe        | Admins uniquement : une image JPEG de 700 000 caractères maximum.                                                                                                                                                                                                                                                                                   |
 | Indisponibilités   | Membres du groupe        | Chacun ajoute ou supprime uniquement les siennes, et seulement s'il est membre. Un admin peut aussi supprimer celles des autres (retrait d'un membre, suppression du groupe).                                                                                                                                                                       |
 
 > ⚠️ Les règles ne sont **pas déployées automatiquement**. Après chaque modification de `firestore.rules`, copie son contenu dans la console Firebase (Firestore Database → Règles → Publier).
