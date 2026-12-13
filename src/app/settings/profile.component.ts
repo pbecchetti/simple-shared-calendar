@@ -1,12 +1,13 @@
 import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { GroupStore } from '../core/services/group-store.service';
 import { AvatarComponent } from '../layout/avatar.component';
 import { PageHeaderComponent } from '../layout/page-header.component';
 
 @Component({
   selector: 'app-profile',
-  imports: [FormsModule, PageHeaderComponent, AvatarComponent],
+  imports: [FormsModule, RouterLink, PageHeaderComponent, AvatarComponent],
   templateUrl: './profile.component.html',
 })
 export class ProfileComponent {

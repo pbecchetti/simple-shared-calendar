@@ -137,15 +137,17 @@ Le menu à gauche est présent sur toutes les pages, sauf la page de connexion. 
 
 Sur téléphone (écran de moins de 768 px), le menu est replié : le bouton ☰ en haut à gauche l'ouvre par-dessus la page. Il se referme en choisissant une page, en touchant à côté ou avec Échap. Le calendrier se resserre pour tenir sur 7 colonnes étroites.
 
-| Adresse               | Page                  | Accès                                      |
-| --------------------- | --------------------- | ------------------------------------------ |
-| `/signin`             | Connexion             | Tout le monde                              |
-| `/groups`             | Accueil : mes groupes | Connecté                                   |
-| `/groups/new`         | Créer un groupe       | Connecté                                   |
-| `/groups/join`        | Rejoindre un groupe   | Connecté                                   |
-| `/group/:id`          | Calendrier du groupe  | Membre du groupe (vue Groupe : admins)     |
-| `/group/:id/settings` | Gérer le groupe       | Admin du groupe (bouton sur le calendrier) |
-| `/profile`            | Mon profil            | Connecté (avatar ou lien dans le menu)     |
+| Adresse                    | Page                         | Accès                                                                     |
+| -------------------------- | ---------------------------- | ------------------------------------------------------------------------- |
+| `/signin`                  | Connexion                    | Tout le monde                                                             |
+| `/confidentialite`         | Politique de confidentialité | Tout le monde, sans connexion (liens sur la connexion et dans Mon profil) |
+| `/suppression-des-donnees` | Suppression des données      | Tout le monde, sans connexion (liens sur la connexion et dans Mon profil) |
+| `/groups`                  | Accueil : mes groupes        | Connecté                                                                  |
+| `/groups/new`              | Créer un groupe              | Connecté                                                                  |
+| `/groups/join`             | Rejoindre un groupe          | Connecté                                                                  |
+| `/group/:id`               | Calendrier du groupe         | Membre du groupe (vue Groupe : admins)                                    |
+| `/group/:id/settings`      | Gérer le groupe              | Admin du groupe (bouton sur le calendrier)                                |
+| `/profile`                 | Mon profil                   | Connecté (avatar ou lien dans le menu)                                    |
 
 Une personne non connectée est redirigée vers `/signin`.
 
@@ -207,7 +209,6 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 **Prochaines étapes envisagées**
 
 - Relier un nom de domaine (OVH) au site Netlify.
-- Pages de confidentialité et de suppression des données, pour ouvrir la connexion Facebook à tous.
 - Déploiement automatique des règles Firestore.
 - Envoyer sa propre photo de profil (Firebase Storage).
 
@@ -221,7 +222,8 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 2. Copier l'**ID de l'app** et la **clé secrète** (Paramètres > Paramètres généraux).
 3. Dans la console Firebase, Authentication > Sign-in method > **Facebook** : activer, coller l'ID et la clé, puis copier l'**URI de redirection OAuth** affichée.
 4. Dans Meta, Facebook Login > Paramètres : coller cette URI dans **URI de redirection OAuth valides**.
-5. Tant que l'app Meta est en mode développement, seuls les comptes ajoutés comme testeurs peuvent se connecter. Pour l'ouvrir à tous, Meta demande une URL de politique de confidentialité et une URL de suppression des données.
+5. Tant que l'app Meta est en mode développement, seuls les comptes ajoutés comme testeurs peuvent se connecter. Pour l'ouvrir à tous, dans Meta, Paramètres de l'app → Général : renseigner l'**URL de la politique de confidentialité** (`https://<site>/confidentialite`) et l'**URL des instructions de suppression des données** (`https://<site>/suppression-des-donnees`), puis passer l'app en mode **Live**.
+6. Le responsable et l'e-mail de contact affichés sur ces deux pages sont dans [`src/app/legal/legal-info.ts`](src/app/legal/legal-info.ts).
 
 ### Lancer le projet
 

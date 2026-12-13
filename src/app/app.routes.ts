@@ -8,9 +8,18 @@ import { ShellComponent } from './layout/shell.component';
 import { authGuard } from './core/auth.guard';
 import { ProfileComponent } from './settings/profile.component';
 import { GroupSettingsComponent } from './settings/group-settings.component';
+import { PrivacyComponent } from './legal/privacy.component';
+import { DataDeletionComponent } from './legal/data-deletion.component';
 
 export const routes: Routes = [
   { path: 'signin', component: Signin },
+  // Public pages, also required by Meta for Facebook sign-in.
+  { path: 'confidentialite', component: PrivacyComponent, title: 'Politique de confidentialité' },
+  {
+    path: 'suppression-des-donnees',
+    component: DataDeletionComponent,
+    title: 'Suppression des données',
+  },
   {
     path: '',
     component: ShellComponent,
