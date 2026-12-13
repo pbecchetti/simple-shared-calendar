@@ -1,5 +1,5 @@
 # Netlify: builds the Angular app and serves it as static files.
-# Every page is rendered in the browser (RenderMode.Client), so no server is needed.
+# The app has no server-side rendering: everything runs in the browser.
 
 [build]
   command = "npm run build"
@@ -11,7 +11,7 @@
 # Angular routes (/groups, /group/…, /profile…) all load the app's single page.
 [[redirects]]
   from = "/*"
-  to = "/index.csr.html"
+  to = "/index.html"
   status = 200
 
 # Hashed JS/CSS files never change: cache them for a year.

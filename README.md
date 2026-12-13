@@ -247,8 +247,8 @@ Si les modifications n'apparaissent pas dans le navigateur, relance le serveur a
 
 Le site est hébergé sur Netlify, configuré par [`netlify.toml`](netlify.toml) :
 
-- Netlify lance `npm run build` (Node 22) et publie `dist/simple-shared-calendar/browser`. Toutes les pages sont rendues dans le navigateur, sans serveur.
-- Toutes les adresses de l'application renvoient vers `index.csr.html`, pour qu'un lien direct ou un rechargement fonctionne.
+- Netlify lance `npm run build` (Node 22) et publie `dist/simple-shared-calendar/browser`. L'application tourne entièrement dans le navigateur (pas de rendu côté serveur), ce qui évite le module Angular de Netlify prévu pour le rendu serveur.
+- Toutes les adresses de l'application renvoient vers `index.html`, pour qu'un lien direct ou un rechargement fonctionne.
 - Chaque merge sur `main` met le site à jour, et chaque PR a sa propre adresse de prévisualisation.
 - L'adresse du site doit figurer dans Firebase, Authentication → Settings → **Authorized domains**, sinon la connexion est refusée. Idem pour un futur nom de domaine.
 - Les règles Firestore ne sont pas déployées par Netlify : elles se publient toujours dans la console Firebase.
