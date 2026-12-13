@@ -66,3 +66,38 @@ body {
 .banner-choice-active {
   @apply border-accent bg-accent/5 hover:border-accent;
 }
+
+/* Public legal pages */
+.legal h1 {
+  @apply mt-4 text-3xl font-semibold tracking-tight;
+}
+
+.legal h2 {
+  @apply mt-8 mb-2 text-lg font-semibold;
+}
+
+.legal p,
+.legal li {
+  @apply leading-relaxed;
+}
+
+.legal p {
+  @apply mt-3;
+}
+
+.legal ul,
+.legal ol {
+  @apply mt-3 space-y-2 pl-5;
+}
+
+.legal ul {
+  @apply list-disc;
+}
+
+.legal ol {
+  @apply list-decimal;
+}
+
+.legal a {
+  @apply text-accent underline underline-offset-2;
+}

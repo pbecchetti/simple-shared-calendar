@@ -1,0 +1,77 @@
+<main class="min-h-screen bg-paper px-4 py-10 text-ink sm:px-6">
+  <article class="legal card mx-auto max-w-3xl p-6 sm:p-10">
+    <button type="button" (click)="back()" class="text-sm text-muted hover:text-accent">
+      ← Retour
+    </button>
+    <h1>Politique de confidentialité</h1>
+    <p class="text-sm text-muted">Dernière mise à jour : {{ info.lastUpdated }}</p>
+
+    <p>
+      Ce site est un calendrier partagé : il aide un groupe (groupe de musique, équipe de sport,
+      troupe de théâtre, amis…) à trouver les jours où ses membres sont disponibles. Cette page
+      explique quelles données sont utilisées, pourquoi, et comment les faire supprimer.
+    </p>
+
+    <h2>Responsable</h2>
+    <p>
+      Le site est édité par {{ info.responsible }}. Pour toute question sur tes données :
+      <a [href]="'mailto:' + info.contactEmail">{{ info.contactEmail }}</a
+      >.
+    </p>
+
+    <h2>Données utilisées</h2>
+    <ul>
+      <li>
+        <strong>Ton compte Google ou Facebook</strong> : ton nom, ton adresse e-mail et ta photo de
+        profil, transmis au moment de la connexion. Aucun mot de passe n'est reçu par le site.
+      </li>
+      <li><strong>Ton nom affiché</strong>, si tu le modifies dans « Mon profil ».</li>
+      <li>
+        <strong>Tes groupes</strong> : ceux que tu as créés ou rejoints, et ton rôle (admin ou
+        membre).
+      </li>
+      <li><strong>Tes indisponibilités</strong> : les jours que tu marques comme indisponibles.</li>
+      <li><strong>La bannière d'un groupe</strong>, si un admin envoie une image.</li>
+    </ul>
+
+    <h2>Pourquoi</h2>
+    <p>
+      Uniquement pour faire fonctionner le calendrier : te connecter, afficher tes groupes, et
+      permettre aux admins de voir les jours où les membres sont disponibles. Les données ne sont ni
+      vendues, ni utilisées pour de la publicité, ni partagées avec d'autres services.
+    </p>
+
+    <h2>Qui voit quoi</h2>
+    <ul>
+      <li>Les membres d'un groupe voient le nom du groupe et sa bannière.</li>
+      <li>
+        Les admins d'un groupe voient le nom, l'adresse e-mail et la photo des membres, ainsi que
+        leurs indisponibilités.
+      </li>
+      <li>Un membre simple ne voit que ses propres indisponibilités.</li>
+    </ul>
+
+    <h2>Où sont stockées les données</h2>
+    <p>
+      Les données sont enregistrées chez Google Firebase (authentification et base de données). Le
+      site est hébergé par Netlify. Le site n'utilise pas de cookie publicitaire ni d'outil de
+      mesure d'audience : seul le jeton de connexion Firebase est gardé dans ton navigateur pour que
+      tu restes connecté.
+    </p>
+
+    <h2>Durée de conservation</h2>
+    <p>
+      Les données sont gardées tant que ton compte existe. Quand tu quittes un groupe, tes
+      indisponibilités dans ce groupe sont effacées. Tu peux demander la suppression complète de ton
+      compte à tout moment.
+    </p>
+
+    <h2>Tes droits</h2>
+    <p>
+      Conformément au RGPD, tu peux demander à consulter, corriger ou supprimer tes données, en
+      écrivant à <a [href]="'mailto:' + info.contactEmail">{{ info.contactEmail }}</a
+      >. La marche à suivre pour la suppression est détaillée sur la page
+      <a routerLink="/suppression-des-donnees">Suppression des données</a>.
+    </p>
+  </article>
+</main>

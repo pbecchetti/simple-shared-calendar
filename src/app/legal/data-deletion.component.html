@@ -1,0 +1,52 @@
+<main class="min-h-screen bg-paper px-4 py-10 text-ink sm:px-6">
+  <article class="legal card mx-auto max-w-3xl p-6 sm:p-10">
+    <button type="button" (click)="back()" class="text-sm text-muted hover:text-accent">
+      ← Retour
+    </button>
+    <h1>Suppression de tes données</h1>
+    <p class="text-sm text-muted">Dernière mise à jour : {{ info.lastUpdated }}</p>
+
+    <h2>Supprimer une partie de tes données toi-même</h2>
+    <ul>
+      <li>
+        <strong>Quitter un groupe</strong> efface tes indisponibilités dans ce groupe (bouton «
+        Quitter le groupe » sur le calendrier du groupe).
+      </li>
+      <li>
+        <strong>Ta photo</strong> : dans « Mon profil », « Utiliser mes initiales » retire ta photo
+        du site.
+      </li>
+      <li>
+        Un admin peut <strong>supprimer un groupe</strong> : le groupe et toutes les
+        indisponibilités de ses membres sont effacés.
+      </li>
+    </ul>
+
+    <h2>Supprimer tout ton compte</h2>
+    <ol>
+      <li>
+        Écris à <a [href]="'mailto:' + info.contactEmail">{{ info.contactEmail }}</a> avec l'objet «
+        Suppression de mon compte ».
+      </li>
+      <li>Envoie le message depuis l'adresse e-mail de ton compte Google ou Facebook.</li>
+      <li>
+        Tes données sont supprimées sous 30 jours : ton profil (nom, e-mail, photo), ta présence
+        dans tes groupes et toutes tes indisponibilités. Tu reçois une confirmation par e-mail.
+      </li>
+    </ol>
+
+    <h2>Retirer l'accès depuis Facebook</h2>
+    <p>
+      Si tu t'es connecté avec Facebook, tu peux aussi retirer l'accès du site à ton compte : dans
+      Facebook, va dans
+      <strong>Paramètres et confidentialité → Paramètres → Applications et sites web</strong>,
+      choisis ce site et clique sur <strong>Supprimer</strong>. Pour effacer aussi les données déjà
+      enregistrées, fais la demande décrite ci-dessus.
+    </p>
+
+    <p>
+      Plus d'informations dans la
+      <a routerLink="/confidentialite">politique de confidentialité</a>.
+    </p>
+  </article>
+</main>
