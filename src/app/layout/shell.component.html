@@ -22,7 +22,12 @@
         routerLink="/profile"
         class="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2 transition-colors hover:bg-black/[0.04]"
       >
-        <img src="avatar.svg" alt="Avatar" class="h-12 w-12 rounded-full ring-2 ring-white" />
+        <app-avatar
+          [photoUrl]="store.profilePhoto()"
+          [name]="store.profileName()"
+          [size]="48"
+          class="ring-2 ring-white"
+        />
         <div class="min-w-0">
           <p class="truncate font-medium">{{ store.profileName() }}</p>
           <p class="truncate text-sm text-muted">{{ store.currentUser()?.email ?? '' }}</p>
@@ -130,7 +135,12 @@
       </button>
       <span class="flex-1 truncate font-medium">Calendrier partagé</span>
       <a routerLink="/profile" aria-label="Mon profil" class="shrink-0">
-        <img src="avatar.svg" alt="" class="h-9 w-9 rounded-full ring-2 ring-white" />
+        <app-avatar
+          [photoUrl]="store.profilePhoto()"
+          [name]="store.profileName()"
+          [size]="36"
+          class="ring-2 ring-white"
+        />
       </a>
     </div>
 

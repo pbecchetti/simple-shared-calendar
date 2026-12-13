@@ -4,11 +4,12 @@ import { Router, RouterLink } from '@angular/router';
 import { GroupStore } from '../core/services/group-store.service';
 import { Group, GroupService, isGroupAdmin } from '../core/services/group.service';
 import { UserProfile, UserService } from '../core/services/user.service';
+import { AvatarComponent } from '../layout/avatar.component';
 import { PageHeaderComponent } from '../layout/page-header.component';
 
 @Component({
   selector: 'app-group-settings',
-  imports: [FormsModule, RouterLink, PageHeaderComponent],
+  imports: [FormsModule, RouterLink, PageHeaderComponent, AvatarComponent],
   templateUrl: './group-settings.component.html',
 })
 export class GroupSettingsComponent {
