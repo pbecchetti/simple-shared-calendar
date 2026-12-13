@@ -57,3 +57,12 @@ body {
 .confirm-inline {
   @apply flex w-full flex-wrap items-center gap-2 rounded-xl border border-danger/30 bg-danger/5 px-3 py-2;
 }
+
+/* Banner picker (group settings) */
+.banner-choice {
+  @apply flex flex-col items-center gap-2 rounded-xl border-2 border-line p-2 transition hover:border-accent/60 disabled:cursor-wait disabled:opacity-60;
+}
+
+.banner-choice-active {
+  @apply border-accent bg-accent/5 hover:border-accent;
+}

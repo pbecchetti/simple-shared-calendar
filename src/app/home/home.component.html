@@ -1,4 +1,9 @@
-<app-page-header [title]="groupName() || 'Calendrier'" [subtitle]="subtitle()">
+<app-page-header
+  [title]="groupName() || 'Calendrier'"
+  [subtitle]="subtitle()"
+  [bannerSrc]="bannerSrc()"
+  [bannerPending]="!bannerSrc()"
+>
   @if (isAdmin()) {
     <a
       [routerLink]="['/group', groupId(), 'settings']"

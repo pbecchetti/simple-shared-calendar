@@ -56,6 +56,18 @@ service cloud.firestore {
 
       allow delete: if isAdminOf(resource.data);
 
+      // Banner image uploaded by an admin: a JPEG data URL, kept small.
+      match /banner/{docId} {
+        allow read: if isMember(groupId);
+        allow delete: if isAdmin(groupId);
+        allow create, update: if isAdmin(groupId) &&
+          docId == 'image' &&
+          request.resource.data.keys().hasOnly(['image', 'updatedAt']) &&
+          request.resource.data.image is string &&
+          request.resource.data.image.size() <= 700000 &&
+          request.resource.data.image.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+');
+      }
+
       match /unavailabilities/{docId} {
         allow read: if isMember(groupId);
         allow create: if isMember(groupId) && request.auth.uid == request.resource.data.userId;
