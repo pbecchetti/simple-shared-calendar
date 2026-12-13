@@ -7,40 +7,7 @@ import { PageHeaderComponent } from '../layout/page-header.component';
 @Component({
   selector: 'app-create-group',
   imports: [FormsModule, PageHeaderComponent],
-  template: `
-    <app-page-header
-      eyebrow="Nouveau groupe"
-      title="Créer un groupe"
-      subtitle="Donne-lui un nom, puis partage le code d’invitation"
-    />
-
-    <form (ngSubmit)="createGroup()" class="card max-w-2xl space-y-8 p-5 sm:p-8">
-      <label class="block">
-        <span class="label-caps">Nom du groupe</span>
-        <input name="name" [(ngModel)]="name" placeholder="Vacances d’été" class="field" />
-      </label>
-
-      <label class="block">
-        <span class="label-caps">Seuil d’indisponibilité</span>
-        <span class="mt-1 block font-serif text-muted italic">
-          Nombre minimum de personnes indisponibles pour bloquer un jour
-        </span>
-        <input
-          name="threshold"
-          type="number"
-          min="1"
-          [(ngModel)]="threshold"
-          class="field w-24 font-serif text-3xl"
-        />
-      </label>
-
-      @if (error()) {
-        <p class="error">{{ error() }}</p>
-      }
-
-      <button type="submit" [disabled]="submitting()" class="btn-primary">Créer le groupe</button>
-    </form>
-  `,
+  templateUrl: './create-group.component.html',
 })
 export class CreateGroupComponent {
   private store = inject(GroupStore);
