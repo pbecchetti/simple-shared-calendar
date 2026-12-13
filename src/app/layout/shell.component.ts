@@ -4,10 +4,11 @@ import { filter } from 'rxjs';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Auth, signOut } from '@angular/fire/auth';
 import { GroupStore } from '../core/services/group-store.service';
+import { AvatarComponent } from './avatar.component';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AvatarComponent],
   templateUrl: './shell.component.html',
   styleUrl: './shell.component.css',
   host: { '(document:keydown.escape)': 'menuOpen.set(false)' },

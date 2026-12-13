@@ -117,6 +117,9 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 
 - À la première connexion, le nom affiché est celui du compte Google ou Facebook. Il peut être modifié dans **Mon profil**, et il n'est plus écrasé aux connexions suivantes.
 - Ce nom est celui que voient les admins dans la liste des membres.
+- La **photo** est celle du compte Google ou Facebook. Elle est mise à jour à chaque connexion. Dans **Mon profil**, on peut choisir d'afficher ses initiales à la place (« Utiliser mes initiales »), puis revenir à sa photo.
+- Sans photo, ou si elle ne se charge pas, les initiales s'affichent dans un rond de couleur (toujours la même couleur pour un même nom).
+- La photo apparaît dans le menu et dans la liste des membres des réglages du groupe.
 
 ---
 
@@ -148,6 +151,8 @@ Une personne non connectée est redirigée vers `/signin`.
 users/{userId}
   name        nom affiché
   email       email du compte Google ou Facebook
+  photoURL    photo du compte Google ou Facebook (null si masquée ou absente)
+  photoHidden true si le membre préfère ses initiales
   groupIds    groupes rejoints
 
 groups/{groupId}
@@ -182,12 +187,13 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 
 - Quand un membre est retiré, le groupe reste dans sa liste personnelle (`groupIds`), parce que seul lui peut modifier sa fiche. L'application ignore simplement les groupes dont il n'est plus membre.
 - De même, quand un groupe est supprimé, il reste dans la liste personnelle des autres membres. L'application ignore les groupes qui n'existent plus.
-- La photo de profil n'est pas encore disponible (avatar neutre).
+- On ne peut pas encore envoyer sa propre photo : seule celle du compte Google ou Facebook est utilisée.
+- Les photos Facebook peuvent ne pas s'afficher (Facebook limite l'accès aux photos de profil). Les initiales s'affichent alors à la place.
 
 **Prochaines étapes envisagées**
 
 - Mettre le site en ligne (Firebase Hosting), avec déploiement automatique des règles Firestore.
-- Photo de profil.
+- Envoyer sa propre photo de profil (Firebase Storage).
 
 ---
 

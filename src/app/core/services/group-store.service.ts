@@ -2,7 +2,7 @@ import { effect, inject, Injectable, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Auth, User, user } from '@angular/fire/auth';
 import { Group, GroupService } from './group.service';
-import { UserService } from './user.service';
+import { largerPhoto, UserService } from './user.service';
 
 /**
  * Shared state for the current user's groups, so the side menu and the
@@ -22,6 +22,10 @@ export class GroupStore {
   readonly loadError = signal('');
   /** Name chosen in the profile (defaults to the Google name). */
   readonly profileName = signal('');
+  /** Photo shown for the current user, or null to show their initials. */
+  readonly profilePhoto = signal<string | null>(null);
+  /** The user chose to hide their account photo. */
+  readonly photoHidden = signal(false);
 
   constructor() {
     effect(() => {
@@ -31,6 +35,8 @@ export class GroupStore {
       } else {
         this.groups.set([]);
         this.profileName.set('');
+        this.profilePhoto.set(null);
+        this.photoHidden.set(false);
       }
     });
   }
@@ -55,6 +61,22 @@ export class GroupStore {
     this.profileName.set(name);
   }
 
+  /** True when the Google or Facebook account has a photo to show. */
+  hasAccountPhoto(): boolean {
+    return !!this.currentUser()?.photoURL;
+  }
+
+  async setPhotoHidden(hidden: boolean): Promise<void> {
+    const uid = this.requireUid();
+    const photo = await this.userService.setPhotoHidden(
+      uid,
+      hidden,
+      this.currentUser()?.photoURL ?? null,
+    );
+    this.photoHidden.set(hidden);
+    this.profilePhoto.set(photo);
+  }
+
   async reload(): Promise<void> {
     const uid = this.currentUser()?.uid;
     if (!uid) {
@@ -74,13 +96,17 @@ export class GroupStore {
 
   private async init(currentUser: User): Promise<void> {
     this.profileName.set(currentUser.displayName ?? '');
+    this.profilePhoto.set(largerPhoto(currentUser.photoURL));
     try {
       const profile = await this.userService.ensureUserDoc(
         currentUser.uid,
         currentUser.displayName ?? '',
         currentUser.email ?? '',
+        currentUser.photoURL,
       );
       this.profileName.set(profile.name);
+      this.profilePhoto.set(profile.photoURL);
+      this.photoHidden.set(profile.photoHidden);
     } catch (error) {
       console.error('ensureUserDoc failed', error);
     }
