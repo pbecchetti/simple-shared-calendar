@@ -24,32 +24,7 @@ export function colorFor(name: string): string {
 /** Profile photo, or the person's initials when there is none or it fails to load. */
 @Component({
   selector: 'app-avatar',
-  template: `
-    @if (photoUrl() && !failed()) {
-      <img
-        [src]="photoUrl()"
-        [alt]="alt()"
-        [style.width.px]="size()"
-        [style.height.px]="size()"
-        class="block rounded-full object-cover"
-        referrerpolicy="no-referrer"
-        (error)="failed.set(true)"
-      />
-    } @else {
-      <span
-        [attr.role]="alt() ? 'img' : null"
-        [attr.aria-label]="alt() || null"
-        [attr.aria-hidden]="alt() ? null : 'true'"
-        [style.width.px]="size()"
-        [style.height.px]="size()"
-        [style.font-size.px]="size() * 0.38"
-        [style.background]="background()"
-        class="flex items-center justify-center rounded-full font-medium text-ink select-none"
-      >
-        {{ letters() }}
-      </span>
-    }
-  `,
+  templateUrl: './avatar.component.html',
   host: { class: 'inline-block shrink-0 rounded-full' },
 })
 export class AvatarComponent {

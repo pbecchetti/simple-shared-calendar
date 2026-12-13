@@ -7,31 +7,7 @@ import { PageHeaderComponent } from '../layout/page-header.component';
 @Component({
   selector: 'app-join-group',
   imports: [FormsModule, PageHeaderComponent],
-  template: `
-    <app-page-header
-      eyebrow="Invitation"
-      title="Rejoindre un groupe"
-      subtitle="Saisis le code que l’on t’a partagé"
-    />
-
-    <form (ngSubmit)="joinGroup()" class="card max-w-2xl space-y-8 p-5 sm:p-8">
-      <label class="block">
-        <span class="label-caps">Code d'invitation</span>
-        <input
-          name="code"
-          [(ngModel)]="code"
-          placeholder="ABC123"
-          class="field font-serif text-3xl tracking-[0.2em] uppercase"
-        />
-      </label>
-
-      @if (error()) {
-        <p class="error">{{ error() }}</p>
-      }
-
-      <button type="submit" [disabled]="submitting()" class="btn-primary">Rejoindre</button>
-    </form>
-  `,
+  templateUrl: './join-group.component.html',
 })
 export class JoinGroupComponent {
   private store = inject(GroupStore);
