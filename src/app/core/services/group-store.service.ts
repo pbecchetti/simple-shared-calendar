@@ -95,12 +95,14 @@ export class GroupStore {
   }
 
   private async init(currentUser: User): Promise<void> {
-    this.profileName.set(currentUser.displayName ?? '');
+    // E-mail link accounts have no name: start from the part before the @.
+    const defaultName = currentUser.displayName || (currentUser.email ?? '').split('@')[0];
+    this.profileName.set(defaultName);
     this.profilePhoto.set(largerPhoto(currentUser.photoURL));
     try {
       const profile = await this.userService.ensureUserDoc(
         currentUser.uid,
-        currentUser.displayName ?? '',
+        defaultName,
         currentUser.email ?? '',
         currentUser.photoURL,
       );
