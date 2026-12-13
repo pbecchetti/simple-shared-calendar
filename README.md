@@ -206,7 +206,9 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 
 **Prochaines étapes envisagées**
 
-- Mettre le site en ligne (Firebase Hosting), avec déploiement automatique des règles Firestore.
+- Relier un nom de domaine (OVH) au site Netlify.
+- Pages de confidentialité et de suppression des données, pour ouvrir la connexion Facebook à tous.
+- Déploiement automatique des règles Firestore.
 - Envoyer sa propre photo de profil (Firebase Storage).
 
 ---
@@ -240,6 +242,16 @@ Si les modifications n'apparaissent pas dans le navigateur, relance le serveur a
 | `npm run lint`         | Lint (ESLint)                    |
 | `npm run format`       | Formate le code (Prettier)       |
 | `npm run format:check` | Vérifie le formatage             |
+
+### Mise en ligne (Netlify)
+
+Le site est hébergé sur Netlify, configuré par [`netlify.toml`](netlify.toml) :
+
+- Netlify lance `npm run build` (Node 22) et publie `dist/simple-shared-calendar/browser`. Toutes les pages sont rendues dans le navigateur, sans serveur.
+- Toutes les adresses de l'application renvoient vers `index.csr.html`, pour qu'un lien direct ou un rechargement fonctionne.
+- Chaque merge sur `main` met le site à jour, et chaque PR a sa propre adresse de prévisualisation.
+- L'adresse du site doit figurer dans Firebase, Authentication → Settings → **Authorized domains**, sinon la connexion est refusée. Idem pour un futur nom de domaine.
+- Les règles Firestore ne sont pas déployées par Netlify : elles se publient toujours dans la console Firebase.
 
 ### Intégration continue
 
