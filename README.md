@@ -2,7 +2,7 @@
 
 Un calendrier partagé pour trouver les jours où tout le monde est disponible. Il convient à tout groupe qui se retrouve régulièrement : groupe de musique, troupe de théâtre, équipe de sport, association, amis… Chaque membre indique les jours où il est indisponible, et les admins du groupe ont une vue d'ensemble.
 
-L'application est faite avec Angular et Firebase (authentification Google ou Facebook et base de données Firestore).
+L'application est faite avec Angular et Firebase (authentification Google ou par lien envoyé par e-mail, et base de données Firestore).
 
 ---
 
@@ -35,7 +35,7 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 
 | Action                                                                  | Membre | Admin |
 | ----------------------------------------------------------------------- | :----: | :---: |
-| Se connecter avec un compte Google ou Facebook                          |   ✅   |  ✅   |
+| Se connecter avec Google ou un lien envoyé par e-mail                   |   ✅   |  ✅   |
 | Modifier son nom affiché (Mon profil)                                   |   ✅   |  ✅   |
 | Créer un nouveau groupe (on en devient admin)                           |   ✅   |  ✅   |
 | Rejoindre un groupe avec un code d'invitation                           |   ✅   |  ✅   |
@@ -110,9 +110,10 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 
 ### Connexion
 
-- On se connecte avec un compte **Google** ou **Facebook**.
-- Un seul compte par adresse e-mail : si l'adresse a déjà servi avec une autre méthode, l'application demande de se connecter avec celle-ci. Le compte Facebook (ou Google) est alors relié automatiquement, et les deux méthodes mènent ensuite au même compte, avec les mêmes groupes et indisponibilités.
-- Un compte Facebook sans adresse e-mail fonctionne aussi, mais ne pourra pas être relié à un compte Google.
+- On se connecte avec un compte **Google**, ou avec un **lien envoyé par e-mail** (sans mot de passe).
+- Lien par e-mail : on saisit son adresse, on reçoit un lien de connexion, et on l'ouvre sur le même appareil. Si on l'ouvre sur un autre appareil, l'application redemande l'adresse pour confirmer. Un lien ne sert qu'une fois et expire au bout de quelques heures. La session reste ensuite ouverte sur l'appareil, comme avec Google.
+- Une même adresse e-mail mène au même compte, qu'on se connecte avec Google ou avec un lien : mêmes groupes et mêmes indisponibilités.
+- La connexion **Facebook** est codée mais masquée pour l'instant (Meta demande une vérification d'entreprise). Pour la réactiver : `FACEBOOK_ENABLED = true` dans [`src/app/signin/signin.ts`](src/app/signin/signin.ts).
 
 ### Bannière
 
@@ -123,9 +124,9 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 
 ### Profil
 
-- À la première connexion, le nom affiché est celui du compte Google ou Facebook. Il peut être modifié dans **Mon profil**, et il n'est plus écrasé aux connexions suivantes.
+- À la première connexion, le nom affiché est celui du compte Google, ou le début de l'adresse e-mail (avant le @) pour une connexion par lien. Il peut être modifié dans **Mon profil**, et il n'est plus écrasé aux connexions suivantes.
 - Ce nom est celui que voient les admins dans la liste des membres.
-- La **photo** est celle du compte Google ou Facebook. Elle est mise à jour à chaque connexion. Dans **Mon profil**, on peut choisir d'afficher ses initiales à la place (« Utiliser mes initiales »), puis revenir à sa photo.
+- La **photo** est celle du compte Google (pas de photo avec le lien par e-mail : les initiales s'affichent). Elle est mise à jour à chaque connexion. Dans **Mon profil**, on peut choisir d'afficher ses initiales à la place (« Utiliser mes initiales »), puis revenir à sa photo.
 - Sans photo, ou si elle ne se charge pas, les initiales s'affichent dans un rond de couleur (toujours la même couleur pour un même nom).
 - La photo apparaît dans le menu et dans la liste des membres des réglages du groupe.
 
@@ -160,8 +161,8 @@ Une personne non connectée est redirigée vers `/signin`.
 ```
 users/{userId}
   name        nom affiché
-  email       email du compte Google ou Facebook
-  photoURL    photo du compte Google ou Facebook (null si masquée ou absente)
+  email       adresse e-mail du compte
+  photoURL    photo du compte Google (null si masquée ou absente)
   photoHidden true si le membre préfère ses initiales
   groupIds    groupes rejoints
 
@@ -203,8 +204,8 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 
 - Quand un membre est retiré, le groupe reste dans sa liste personnelle (`groupIds`), parce que seul lui peut modifier sa fiche. L'application ignore simplement les groupes dont il n'est plus membre.
 - De même, quand un groupe est supprimé, il reste dans la liste personnelle des autres membres. L'application ignore les groupes qui n'existent plus.
-- On ne peut pas encore envoyer sa propre photo : seule celle du compte Google ou Facebook est utilisée.
-- Les photos Facebook peuvent ne pas s'afficher (Facebook limite l'accès aux photos de profil). Les initiales s'affichent alors à la place.
+- On ne peut pas encore envoyer sa propre photo : seule celle du compte Google est utilisée.
+- Les e-mails de connexion partent de `noreply@<projet>.firebaseapp.com` et peuvent arriver dans les spams.
 
 **Prochaines étapes envisagées**
 
@@ -216,7 +217,13 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 
 ## Développement
 
-### Configurer la connexion Facebook
+### Configurer la connexion par lien e-mail
+
+1. Dans la console Firebase, Authentication > Sign-in method > **Adresse e-mail/Mot de passe** : activer, puis activer aussi **Lien envoyé par e-mail (connexion sans mot de passe)**.
+2. Dans Authentication > Settings > **Domaines autorisés** : vérifier que `localhost` et le domaine du site (Netlify, puis le nom de domaine) y sont.
+3. Facultatif : dans Authentication > Templates, choisir le français comme langue des e-mails.
+
+### Configurer la connexion Facebook (masquée pour l'instant)
 
 1. Sur [Meta for Developers](https://developers.facebook.com/apps), créer une app de type « Authentifier et demander des données aux utilisateurs avec Facebook Login ».
 2. Copier l'**ID de l'app** et la **clé secrète** (Paramètres > Paramètres généraux).
