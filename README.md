@@ -203,7 +203,7 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 | Image de bannière  | Membres du groupe        | Admins uniquement : une image JPEG de 700 000 caractères maximum.                                                                                                                                                                                                                                                                                   |
 | Indisponibilités   | Membres du groupe        | Chacun ajoute ou supprime uniquement les siennes, et seulement s'il est membre. Un admin peut aussi supprimer celles des autres (retrait d'un membre, suppression du groupe).                                                                                                                                                                       |
 
-> ⚠️ Les règles ne sont **pas déployées automatiquement**. Après chaque modification de `firestore.rules`, copie son contenu dans la console Firebase (Firestore Database → Règles → Publier).
+> Les règles sont **publiées automatiquement** par GitHub Actions quand `firestore.rules` change sur `main` (voir [Publication des règles Firestore](#publication-des-règles-firestore)). Inutile de les copier dans la console.
 
 ---
 
@@ -219,7 +219,6 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 **Prochaines étapes envisagées**
 
 - Relier un nom de domaine (OVH) au site Netlify.
-- Déploiement automatique des règles Firestore.
 - Envoyer sa propre photo de profil (Firebase Storage).
 
 ---
@@ -274,11 +273,28 @@ Le site est hébergé sur Netlify, configuré par [`netlify.toml`](netlify.toml)
 - Toutes les adresses de l'application renvoient vers `index.html`, pour qu'un lien direct ou un rechargement fonctionne.
 - Chaque merge sur `main` met le site à jour, et chaque PR a sa propre adresse de prévisualisation.
 - L'adresse du site doit figurer dans Firebase, Authentication → Settings → **Authorized domains**, sinon la connexion est refusée. Idem pour un futur nom de domaine.
-- Les règles Firestore ne sont pas déployées par Netlify : elles se publient toujours dans la console Firebase.
+- Les règles Firestore ne sont pas déployées par Netlify, mais par GitHub Actions (voir ci-dessous).
 
 ### Intégration continue
 
 À chaque pull request vers `main`, GitHub Actions vérifie le formatage, le lint, le build et les tests ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+
+### Publication des règles Firestore
+
+[`.github/workflows/firestore-rules.yml`](.github/workflows/firestore-rules.yml) publie `firestore.rules` sur le projet Firebase (défini dans [`.firebaserc`](.firebaserc) et [`firebase.json`](firebase.json)) :
+
+- sur une PR qui modifie les règles : vérification qu'elles compilent, sans rien publier ;
+- après un merge sur `main` qui modifie les règles : publication ;
+- à la demande : onglet Actions → « Règles Firestore » → **Run workflow**.
+
+Il a besoin d'un compte de service Google Cloud, à créer une seule fois :
+
+1. Dans la [console Google Cloud](https://console.cloud.google.com/iam-admin/serviceaccounts?project=simple-shared-calendar-96c24), IAM et administration → Comptes de service → **Créer un compte de service** (par exemple `github-rules`).
+2. Lui donner les rôles **Administrateur des règles Firebase** (Firebase Rules Admin) et **Consommateur Service Usage** (Service Usage Consumer).
+3. Dans le compte créé, onglet Clés → Ajouter une clé → **JSON** : un fichier est téléchargé.
+4. Sur GitHub, Settings → Secrets and variables → Actions → **New repository secret** : nom `FIREBASE_SERVICE_ACCOUNT`, valeur = tout le contenu du fichier JSON. Supprimer ensuite le fichier de l'ordinateur.
+
+Pour publier à la main depuis son ordinateur : `npx firebase-tools login` puis `npx firebase-tools deploy --only firestore:rules`.
 
 ### Organisation du code
 

@@ -1,0 +1,42 @@
+name: Règles Firestore
+
+# Publishes firestore.rules to Firebase when it changes on main.
+# On a pull request, only checks that the rules compile (dry run).
+on:
+  push:
+    branches: [main]
+    paths: [firestore.rules, firebase.json, .github/workflows/firestore-rules.yml]
+  pull_request:
+    branches: [main]
+    paths: [firestore.rules, firebase.json, .github/workflows/firestore-rules.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: firestore-rules
+  cancel-in-progress: false
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Connexion au projet Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: Vérifier les règles (sans publier)
+        if: github.event_name == 'pull_request'
+        run: npx --yes firebase-tools@16 deploy --only firestore:rules --dry-run --non-interactive
+
+      - name: Publier les règles
+        if: github.event_name != 'pull_request'
+        run: npx --yes firebase-tools@16 deploy --only firestore:rules --non-interactive
