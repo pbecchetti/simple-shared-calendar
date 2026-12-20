@@ -241,6 +241,11 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 5. Tant que l'app Meta est en mode développement, seuls les comptes ajoutés comme testeurs peuvent se connecter. Pour l'ouvrir à tous, dans Meta, Paramètres de l'app → Général : renseigner l'**URL de la politique de confidentialité** (`https://<site>/confidentialite`) et l'**URL des instructions de suppression des données** (`https://<site>/suppression-des-donnees`), puis passer l'app en mode **Live**.
 6. Le responsable et l'e-mail de contact affichés sur ces deux pages sont dans [`src/app/legal/legal-info.ts`](src/app/legal/legal-info.ts).
 
+### Icônes
+
+- `public/favicon.svg` : icône de l'onglet (calendrier recadré sur fond arrondi), avec `public/favicon.ico` (16, 32 et 48 px) pour les anciens navigateurs.
+- `public/apple-touch-icon.png` (180 px), `public/icon-192.png` et `public/icon-512.png` : icônes pour l'ajout à l'écran d'accueil (iPhone et Android), déclarées dans `public/manifest.webmanifest`.
+
 ### Lancer le projet
 
 ```bash
