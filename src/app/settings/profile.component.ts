@@ -3,6 +3,7 @@ import { Auth, signOut } from '@angular/fire/auth';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { GroupStore, RecentLoginRequiredError } from '../core/services/group-store.service';
+import { PwaService } from '../core/services/pwa.service';
 import { AvatarComponent } from '../layout/avatar.component';
 import { PageHeaderComponent } from '../layout/page-header.component';
 
@@ -13,6 +14,7 @@ import { PageHeaderComponent } from '../layout/page-header.component';
 })
 export class ProfileComponent {
   protected store = inject(GroupStore);
+  protected pwa = inject(PwaService);
   private auth = inject(Auth);
   private router = inject(Router);
 

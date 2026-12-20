@@ -1,1 +1,11 @@
 <router-outlet />
+
+@if (pwa.updateReady()) {
+  <div
+    class="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-md items-center gap-3 rounded-2xl border border-line bg-card p-4 shadow-lg"
+    role="status"
+  >
+    <p class="flex-1 text-sm">Une nouvelle version de l’appli est disponible.</p>
+    <button type="button" (click)="pwa.reload()" class="btn-primary shrink-0">Recharger</button>
+  </div>
+}

@@ -97,6 +97,23 @@
 
     <!-- Déconnexion -->
     <div class="mx-3 border-t border-line py-3">
+      @if (pwa.canInstall()) {
+        <button type="button" (click)="pwa.install()" class="nav-item w-full text-muted">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="6" y="2" width="12" height="20" rx="2" />
+            <path d="M12 7v7M9 11l3 3 3-3" />
+          </svg>
+          Installer l’appli
+        </button>
+      } @else if (pwa.ios && !pwa.installed()) {
+        <a routerLink="/profile" class="nav-item text-muted">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="6" y="2" width="12" height="20" rx="2" />
+            <path d="M12 7v7M9 11l3 3 3-3" />
+          </svg>
+          Installer l’appli
+        </a>
+      }
       <a routerLink="/profile" routerLinkActive="nav-active" class="nav-item text-muted">
         <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="12" cy="12" r="3" />
