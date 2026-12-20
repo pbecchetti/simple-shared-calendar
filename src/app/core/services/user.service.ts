@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { doc, getDocFromServer, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteDoc, doc, getDocFromServer, setDoc, updateDoc } from 'firebase/firestore';
 import { firestore } from '../firebase';
 
 export interface UserProfile {
@@ -67,6 +67,10 @@ export class UserService {
     const photoURL = hidden ? null : largerPhoto(accountPhoto);
     await updateDoc(doc(firestore, 'users', userId), { photoHidden: hidden, photoURL });
     return photoURL;
+  }
+
+  async deleteProfile(userId: string): Promise<void> {
+    await deleteDoc(doc(firestore, 'users', userId));
   }
 
   async getProfiles(userIds: string[]): Promise<UserProfile[]> {

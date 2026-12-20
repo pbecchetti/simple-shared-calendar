@@ -1,6 +1,6 @@
 import { Component, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   Auth,
   AuthCredential,
@@ -54,6 +54,9 @@ export class Signin {
   loginError = signal('');
   busy = signal<ProviderId | null>(null);
   protected readonly facebookEnabled = FACEBOOK_ENABLED;
+  /** Arriving right after deleting the account, from Mon profil. */
+  protected readonly accountDeleted =
+    inject(ActivatedRoute).snapshot.queryParamMap.get('compte') === 'supprime';
 
   email = signal('');
   emailStep = signal<EmailStep>('form');

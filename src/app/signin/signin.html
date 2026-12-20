@@ -16,6 +16,11 @@
         <p>Connecté en tant que {{ user.displayName }}</p>
         <button type="button" class="btn-primary" (click)="logout()">Se déconnecter</button>
       } @else {
+        @if (accountDeleted) {
+          <p class="rounded-2xl border border-line bg-sidebar p-4 text-sm" role="status">
+            Ton compte a bien été supprimé, avec toutes tes données.
+          </p>
+        }
         <div class="flex flex-col gap-3">
           <button type="button" class="provider-btn" [disabled]="busy()" (click)="login('google')">
             <svg viewBox="0 0 24 24" class="h-5 w-5" aria-hidden="true">

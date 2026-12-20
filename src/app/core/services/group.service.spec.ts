@@ -1,4 +1,22 @@
-import { GroupService, isGroupAdmin, toGroup } from './group.service';
+import { GroupService, groupsNeedingAnotherAdmin, isGroupAdmin, toGroup } from './group.service';
+
+describe('groupsNeedingAnotherAdmin', () => {
+  const soleAdminWithOthers = toGroup('g1', { memberIds: ['a', 'b'], adminIds: ['a'] });
+  const alone = toGroup('g2', { memberIds: ['a'], adminIds: ['a'] });
+  const twoAdmins = toGroup('g3', { memberIds: ['a', 'b'], adminIds: ['a', 'b'] });
+  const plainMember = toGroup('g4', { memberIds: ['b', 'a'], adminIds: ['b'] });
+
+  it('lists only groups where the user is the last admin among other members', () => {
+    const groups = [soleAdminWithOthers, alone, twoAdmins, plainMember];
+    expect(groupsNeedingAnotherAdmin(groups, 'a').map((g) => g.id)).toEqual(['g1']);
+  });
+
+  it('refuses to leave all groups while one still needs another admin', async () => {
+    await expect(new GroupService().leaveAllGroups([soleAdminWithOthers], 'a')).rejects.toThrow(
+      'autre admin',
+    );
+  });
+});
 
 describe('toGroup', () => {
   it('keeps the stored admins', () => {

@@ -1,8 +1,25 @@
-import { effect, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Auth, User, user } from '@angular/fire/auth';
-import { Group, GroupService } from './group.service';
+import {
+  Auth,
+  deleteUser,
+  GoogleAuthProvider,
+  reauthenticateWithPopup,
+  User,
+  user,
+} from '@angular/fire/auth';
+import { Group, GroupService, groupsNeedingAnotherAdmin } from './group.service';
 import { largerPhoto, UserService } from './user.service';
+
+/** Firebase only deletes an account signed in recently (5 minutes); keep a margin. */
+const RECENT_LOGIN_MS = 4 * 60 * 1000;
+
+/** The account must sign in again before it can be deleted. */
+export class RecentLoginRequiredError extends Error {
+  constructor() {
+    super('Reconnecte-toi avant de supprimer ton compte');
+  }
+}
 
 /**
  * Shared state for the current user's groups, so the side menu and the
@@ -26,6 +43,11 @@ export class GroupStore {
   readonly profilePhoto = signal<string | null>(null);
   /** The user chose to hide their account photo. */
   readonly photoHidden = signal(false);
+
+  /** Groups that need another admin before the account can be deleted. */
+  readonly groupsBlockingDeletion = computed(() =>
+    groupsNeedingAnotherAdmin(this.groups(), this.currentUser()?.uid ?? ''),
+  );
 
   constructor() {
     effect(() => {
@@ -92,6 +114,38 @@ export class GroupStore {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /**
+   * Deletes the account: leaves every group (erasing the user's unavailabilities),
+   * deletes their profile, then the sign-in account itself.
+   * Must be called from a click: Google may open a popup to confirm the identity.
+   */
+  async deleteAccount(): Promise<void> {
+    const currentUser = this.currentUser();
+    if (!currentUser) {
+      throw new Error('Utilisateur non connecté');
+    }
+    await this.confirmIdentity(currentUser);
+    const uid = currentUser.uid;
+    const groups = await this.groupService.getUserGroups(uid);
+    await this.groupService.leaveAllGroups(groups, uid);
+    await this.userService.deleteProfile(uid);
+    await deleteUser(currentUser);
+  }
+
+  /** Firebase refuses to delete an account whose last sign-in is not recent. */
+  private async confirmIdentity(currentUser: User): Promise<void> {
+    const lastSignIn = Date.parse(currentUser.metadata.lastSignInTime ?? '');
+    if (Date.now() - lastSignIn < RECENT_LOGIN_MS) {
+      return;
+    }
+    if (currentUser.providerData.some((provider) => provider.providerId === 'google.com')) {
+      await reauthenticateWithPopup(currentUser, new GoogleAuthProvider());
+      return;
+    }
+    // E-mail link accounts can only confirm with a new link: they sign in again.
+    throw new RecentLoginRequiredError();
   }
 
   private async init(currentUser: User): Promise<void> {

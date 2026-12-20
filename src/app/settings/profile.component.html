@@ -16,11 +16,9 @@
       @if (store.photoHidden()) {
         <p class="text-sm text-muted">Tes initiales s’affichent à la place de ta photo.</p>
       } @else if (store.hasAccountPhoto()) {
-        <p class="text-sm text-muted">Photo de ton compte Google ou Facebook.</p>
+        <p class="text-sm text-muted">Photo de ton compte Google.</p>
       } @else {
-        <p class="text-sm text-muted">
-          Ton compte Google ou Facebook n’a pas de photo : tes initiales s’affichent.
-        </p>
+        <p class="text-sm text-muted">Ton compte n’a pas de photo : tes initiales s’affichent.</p>
       }
     </div>
     @if (store.photoHidden()) {
@@ -76,7 +74,84 @@
       Politique de confidentialité
     </a>
     <a routerLink="/suppression-des-donnees" class="text-accent underline-offset-4 hover:underline">
-      Supprimer mes données
+      Suppression des données
     </a>
   </div>
+</section>
+
+<section class="card mt-6 max-w-2xl border-danger/30 p-5 sm:p-8">
+  <h2 class="label-caps mb-3 text-danger">Supprimer mon compte</h2>
+  <p class="text-sm text-muted">
+    Ton profil, ta place dans tes groupes et toutes tes indisponibilités seront effacés
+    définitivement. Les groupes dont tu es le seul membre seront supprimés.
+  </p>
+
+  @if (store.groupsBlockingDeletion().length > 0) {
+    <div class="mt-4 text-sm">
+      <p>
+        Tu es le seul admin de ces groupes : nomme un autre admin, ou supprime le groupe, avant de
+        supprimer ton compte.
+      </p>
+      <ul class="mt-2 list-disc space-y-1 pl-5">
+        @for (group of store.groupsBlockingDeletion(); track group.id) {
+          <li>
+            <a
+              [routerLink]="['/group', group.id, 'settings']"
+              class="text-accent underline-offset-4 hover:underline"
+            >
+              {{ group.name }}
+            </a>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+
+  @if (deleteNeedsLogin()) {
+    <div class="confirm-box mt-4">
+      <p class="text-sm">
+        Par sécurité, il faut t’être connecté il y a moins de 5 minutes pour supprimer ton compte.
+        Reconnecte-toi, puis reviens ici.
+      </p>
+      <div class="flex items-center gap-2">
+        <button type="button" (click)="signInAgain()" class="btn-confirm">Me reconnecter</button>
+        <button type="button" (click)="cancelDelete()" class="btn-cancel">Annuler</button>
+      </div>
+    </div>
+  } @else if (confirmingDelete()) {
+    <form (ngSubmit)="deleteAccount()" class="confirm-box mt-4">
+      <label class="block">
+        <span class="text-sm">
+          Pour confirmer, tape <strong class="font-medium">supprimer</strong> :
+        </span>
+        <input
+          name="deleteAccountConfirmation"
+          [(ngModel)]="deleteConfirmation"
+          autocomplete="off"
+          class="field"
+        />
+      </label>
+      <div class="flex items-center gap-2">
+        <button type="submit" [disabled]="deleting() || !deleteWordMatches()" class="btn-confirm">
+          {{ deleting() ? 'Suppression…' : 'Supprimer définitivement' }}
+        </button>
+        <button type="button" (click)="cancelDelete()" [disabled]="deleting()" class="btn-cancel">
+          Annuler
+        </button>
+      </div>
+    </form>
+  } @else {
+    <button
+      type="button"
+      (click)="askDelete()"
+      [disabled]="store.groupsBlockingDeletion().length > 0"
+      class="mt-4 rounded-full bg-danger px-4 py-2 text-sm font-medium text-white transition hover:bg-danger/90 disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      Supprimer mon compte
+    </button>
+  }
+
+  @if (deleteError()) {
+    <p class="error mt-3">{{ deleteError() }}</p>
+  }
 </section>

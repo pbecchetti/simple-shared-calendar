@@ -48,6 +48,17 @@ export function isGroupAdmin(group: Group, userId: string | undefined): boolean 
   return !!userId && group.adminIds.includes(userId);
 }
 
+/**
+ * Groups this user is the only admin of while other members remain:
+ * they must name another admin, or delete the group, before deleting their account.
+ */
+export function groupsNeedingAnotherAdmin(groups: Group[], userId: string): Group[] {
+  return groups.filter(
+    (group) =>
+      group.adminIds.length === 1 && group.adminIds[0] === userId && group.memberIds.length > 1,
+  );
+}
+
 /** Firestore accepts at most 500 writes per batch. */
 const BATCH_LIMIT = 450;
 
@@ -230,6 +241,24 @@ export class GroupService {
     batch.delete(doc(firestore, 'groups', group.id));
     batch.update(doc(firestore, 'users', userId), { groupIds: arrayRemove(group.id) });
     await batch.commit();
+  }
+
+  /**
+   * Before an account is deleted: leaves every group, erasing the user's unavailabilities.
+   * Groups where the user is the only member are deleted.
+   */
+  async leaveAllGroups(groups: Group[], userId: string): Promise<void> {
+    if (groupsNeedingAnotherAdmin(groups, userId).length > 0) {
+      throw new Error('Nomme un autre admin dans tes groupes avant de supprimer ton compte');
+    }
+    for (const group of groups) {
+      const alone = group.memberIds.length === 1 && group.memberIds[0] === userId;
+      if (alone && isGroupAdmin(group, userId)) {
+        await this.deleteGroup(group, userId);
+      } else {
+        await this.leaveGroup(group, userId);
+      }
+    }
   }
 
   /** Deletes a group's unavailabilities, optionally only one user's, in batches. */
