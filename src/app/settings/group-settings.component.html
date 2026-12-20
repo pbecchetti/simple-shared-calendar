@@ -77,6 +77,28 @@
           </button>
         </div>
       </div>
+      <div>
+        <span class="text-sm text-muted">Ou envoie le lien : le code sera déjà rempli</span>
+        <p class="mt-1 truncate text-sm select-all">{{ inviteUrl() }}</p>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            (click)="copyLink()"
+            class="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-accent hover:text-accent"
+          >
+            {{ linkCopied() ? 'Lien copié' : 'Copier le lien' }}
+          </button>
+          @if (canShare) {
+            <button
+              type="button"
+              (click)="shareLink()"
+              class="rounded-full border border-line px-4 py-2 text-sm text-muted transition hover:border-accent hover:text-accent"
+            >
+              Partager…
+            </button>
+          }
+        </div>
+      </div>
       @if (confirming() === 'regenerate') {
         <div class="confirm-box mt-auto">
           <p class="text-sm">L’ancien code ne permettra plus de rejoindre le groupe.</p>

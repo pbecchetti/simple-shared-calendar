@@ -64,6 +64,14 @@
                 </svg>
               }
             </button>
+            <button
+              type="button"
+              (click)="copyCode(group.id, group.joinCode, true)"
+              [attr.aria-label]="'Copier le lien d’invitation de ' + group.name"
+              class="rounded-md px-1.5 py-1 text-xs text-muted transition-colors hover:bg-black/5 hover:text-accent"
+            >
+              {{ copiedId() === group.id + ':link' ? 'Lien copié' : 'Lien' }}
+            </button>
           </div>
           <a
             [routerLink]="['/group', group.id]"

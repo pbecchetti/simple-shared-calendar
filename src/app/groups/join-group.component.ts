@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FirestoreError } from 'firebase/firestore';
 import { GroupStore } from '../core/services/group-store.service';
 import { PageHeaderComponent } from '../layout/page-header.component';
@@ -14,7 +14,12 @@ export class JoinGroupComponent {
   private store = inject(GroupStore);
   private router = inject(Router);
 
-  code = '';
+  /** Filled in when the page is opened from an invite link (?code=ABC123). */
+  code = (inject(ActivatedRoute).snapshot.queryParamMap.get('code') ?? '')
+    .trim()
+    .toUpperCase()
+    .slice(0, 12);
+  protected readonly invited = this.code !== '';
   submitting = signal(false);
   error = signal('');
 
