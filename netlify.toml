@@ -30,9 +30,10 @@
 # - nosniff: files are only used as the type they are served with.
 # - Referrer-Policy: other sites only learn the domain the visitor came from.
 # - Permissions-Policy: the site never asks for the camera, microphone or location.
-# - The content security policy is in report-only mode for now: violations show in
-#   the browser console but nothing is blocked. Angular's build adds an inline
-#   onload handler for CSS that a strict policy would block (unstyled site).
+# - Content-Security-Policy: the browser only runs scripts from the site itself and
+#   Google's sign-in, and only connects to Firebase. The build has no inline script
+#   (inlineCritical is off in angular.json, see README). Tested in report-only mode
+#   first: the only reports came from browser extensions.
 [[headers]]
   for = "/*"
   [headers.values]
@@ -41,4 +42,4 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
     Strict-Transport-Security = "max-age=31536000"
-    Content-Security-Policy-Report-Only = "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.googleusercontent.com https://*.facebook.com https://*.fbsbx.com https://*.fbcdn.net; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com; frame-src https://simple-shared-calendar-96c24.firebaseapp.com https://*.facebook.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.googleusercontent.com https://*.facebook.com https://*.fbsbx.com https://*.fbcdn.net; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com; frame-src https://simple-shared-calendar-96c24.firebaseapp.com https://*.facebook.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
