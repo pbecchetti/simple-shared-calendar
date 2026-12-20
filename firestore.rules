@@ -107,6 +107,7 @@ service cloud.firestore {
           request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
           request.resource.data.memberIds.removeAll(resource.data.memberIds)
             .hasOnly([request.auth.uid]) &&
+          request.resource.data.memberIds.size() <= 500 &&
           getAfter(/databases/$(database)/documents/groups/$(groupId)/joins/$(request.auth.uid))
             .data.code == resource.data.joinCode
         || isSignedIn() &&
@@ -140,7 +141,9 @@ service cloud.firestore {
       }
 
       match /unavailabilities/{docId} {
-        allow read: if isMember(groupId);
+        // Members read the group's; anyone reads their own (to erase them after leaving).
+        allow read: if isMember(groupId) ||
+          isSignedIn() && resource.data.userId == request.auth.uid;
         // One document per member and day, named after both: {date}_{userId}.
         allow create: if isMember(groupId) &&
           request.resource.data.keys().hasOnly(['userId', 'dateStr']) &&
@@ -148,8 +151,9 @@ service cloud.firestore {
           request.resource.data.dateStr is string &&
           request.resource.data.dateStr.matches('20[0-9]{2}-[01][0-9]-[0-3][0-9]') &&
           docId == request.resource.data.dateStr + '_' + request.auth.uid;
-        // Members delete their own; admins may delete anyone's (removing a member, deleting the group).
-        allow delete: if isMember(groupId) &&
+        // Anyone deletes their own, even after leaving (the app leaves first, then erases).
+        // Admins may delete anyone's (removing a member, deleting the group).
+        allow delete: if isSignedIn() &&
           (request.auth.uid == resource.data.userId || isAdmin(groupId));
       }
     }

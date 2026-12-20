@@ -44,6 +44,9 @@ export class GroupStore {
   /** The user chose to hide their account photo. */
   readonly photoHidden = signal(false);
 
+  /** Admin groups whose invitation code was already checked this session. */
+  private joinCodesChecked = new Set<string>();
+
   /** Groups that need another admin before the account can be deleted. */
   readonly groupsBlockingDeletion = computed(() =>
     groupsNeedingAnotherAdmin(this.groups(), this.currentUser()?.uid ?? ''),
@@ -56,6 +59,7 @@ export class GroupStore {
         void this.init(currentUser);
       } else {
         this.groups.set([]);
+        this.joinCodesChecked.clear();
         this.profileName.set('');
         this.profilePhoto.set(null);
         this.photoHidden.set(false);
@@ -109,10 +113,15 @@ export class GroupStore {
       this.loadError.set('');
       const groups = await this.groupService.getUserGroups(uid);
       this.groups.set(groups);
-      void this.storeJoinCodes(
-        uid,
-        groups.filter((group) => isGroupAdmin(group, uid)),
+      // Once per group and session: reloads overlap (sign-in, join, create…), and two
+      // runs on the same group could each replace its code.
+      const toCheck = groups.filter(
+        (group) => isGroupAdmin(group, uid) && !this.joinCodesChecked.has(group.id),
       );
+      toCheck.forEach((group) => this.joinCodesChecked.add(group.id));
+      if (toCheck.length > 0) {
+        void this.storeJoinCodes(uid, toCheck);
+      }
     } catch (error) {
       console.error('loadGroups failed', error);
       this.loadError.set(`Impossible de charger vos groupes : ${(error as Error).message}`);
@@ -182,6 +191,7 @@ export class GroupStore {
         replaced = (await this.groupService.ensureJoinCode(group)) === 'replaced' || replaced;
       } catch (error) {
         console.error('ensureJoinCode failed', group.id, error);
+        this.joinCodesChecked.delete(group.id);
       }
     }
     if (replaced) {

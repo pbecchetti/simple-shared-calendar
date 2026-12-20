@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Auth, user } from '@angular/fire/auth';
 import { Router, RouterLink } from '@angular/router';
+import { FirestoreError } from 'firebase/firestore';
 import {
   startOfMonth,
   endOfMonth,
@@ -149,6 +150,9 @@ export class HomeComponent {
       this.groupService
         .getGroup(groupId)
         .then((group) => {
+          if (this.groupId() !== groupId) {
+            return;
+          }
           this.group.set(group);
           this.groupService
             .getBannerSrc(group)
@@ -160,9 +164,13 @@ export class HomeComponent {
             .catch((error: unknown) => console.error('banner load failed', error));
         })
         .catch((error: unknown) => {
-          // Not a member (or the group no longer exists): only members can read a group.
           console.error('group load failed', error);
-          void this.router.navigateByUrl('/groups');
+          // Not a member (or the group no longer exists): only members can read a group.
+          // Other errors (network…) keep the page; a group left meanwhile is ignored.
+          const denied = error instanceof FirestoreError && error.code === 'permission-denied';
+          if (denied && this.groupId() === groupId) {
+            void this.router.navigateByUrl('/groups');
+          }
         });
     });
 

@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { FirestoreError } from 'firebase/firestore';
 import { GroupStore } from '../core/services/group-store.service';
 import { PageHeaderComponent } from '../layout/page-header.component';
 
@@ -26,8 +27,14 @@ export class JoinGroupComponent {
     try {
       const groupId = await this.store.joinGroup(this.code.trim().toUpperCase());
       await this.router.navigate(['/group', groupId]);
-    } catch {
-      this.error.set('Code invalide');
+    } catch (error) {
+      console.error('joinGroup failed', error);
+      // The service's own errors are written for the user; Firestore's are not.
+      this.error.set(
+        error instanceof FirestoreError || !(error instanceof Error)
+          ? 'Impossible de rejoindre le groupe, réessaie.'
+          : error.message,
+      );
     } finally {
       this.submitting.set(false);
     }
