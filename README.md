@@ -85,7 +85,8 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 ### Quitter un groupe
 
 - Tout membre peut quitter un groupe : un membre simple avec le bouton **Quitter le groupe** du calendrier, un admin depuis la **Zone sensible** de Gérer le groupe.
-- Ses indisponibilités dans ce groupe sont effacées.
+- Ses indisponibilités dans ce groupe sont effacées, juste après son départ : si le départ échoue, rien n'est perdu.
+- Quitter ou retirer un membre ne touche qu'à ce membre : quelqu'un qui a rejoint entre-temps reste dans le groupe.
 - Le **dernier admin ne peut pas quitter** le groupe : il doit d'abord nommer un autre admin, ou supprimer le groupe.
 
 ### Indisponibilités
@@ -209,7 +210,7 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 | Image de bannière               | Membres du groupe                                            | Admins uniquement : une image JPEG de 700 000 caractères maximum.                                                                                                                                                                                                                                                                                                                  |
 | Code d'invitation (`joinCodes`) | Toute personne connectée qui connaît le code (pas de liste)  | Créé par un admin du groupe, uniquement pour le code actuel du groupe ; jamais modifié ; supprimé par un admin.                                                                                                                                                                                                                                                                    |
 | Code tapé (`joins`)             | Admins du groupe                                             | Chacun écrit le sien ; supprimé par soi-même ou un admin.                                                                                                                                                                                                                                                                                                                          |
-| Indisponibilités                | Membres du groupe                                            | Chacun ajoute ou supprime uniquement les siennes, et seulement s'il est membre. Un admin peut aussi supprimer celles des autres (retrait d'un membre, suppression du groupe).                                                                                                                                                                                                      |
+| Indisponibilités                | Membres du groupe ; chacun lit toujours les siennes          | Chacun ajoute les siennes s'il est membre, et supprime les siennes à tout moment (même après avoir quitté le groupe). Un admin peut aussi supprimer celles des autres (retrait d'un membre, suppression du groupe).                                                                                                                                                                |
 
 > Les règles **valident aussi les données** écrites :
 >

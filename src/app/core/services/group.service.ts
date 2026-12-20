@@ -10,6 +10,7 @@ import {
   getDocFromServer,
   getDocsFromServer,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -77,8 +78,17 @@ export function isValidJoinCode(code: string): boolean {
   return /^[A-Z0-9]{1,12}$/.test(code);
 }
 
-/** A new code may already be taken: the rules then refuse the write, and another code is tried. */
-const JOIN_CODE_ATTEMPTS = 3;
+/** A new code may already be taken by another group: another one is drawn. */
+const JOIN_CODE_ATTEMPTS = 5;
+
+/** The security rules cap how many groups a profile lists. */
+export const MAX_GROUPS_PER_USER = 200;
+
+class JoinCodeTakenError extends Error {
+  constructor() {
+    super('Impossible de trouver un code d’invitation libre, réessaie.');
+  }
+}
 
 function isPermissionDenied(error: unknown): boolean {
   return error instanceof FirestoreError && error.code === 'permission-denied';
@@ -94,23 +104,26 @@ export class GroupService {
     unavailabilityThreshold: number,
   ): Promise<string> {
     const groupRef = doc(collection(firestore, 'groups'));
-    await withFreshJoinCode(async (joinCode) => {
-      const batch = writeBatch(firestore);
-      batch.set(groupRef, {
-        name,
-        memberIds: [userId],
-        adminIds: [userId],
-        joinCode,
-        unavailabilityThreshold,
-      });
-      batch.set(joinCodeDoc(joinCode), { groupId: groupRef.id });
-      batch.set(
-        doc(firestore, 'users', userId),
-        { groupIds: arrayUnion(groupRef.id) },
-        { merge: true },
-      );
-      await batch.commit();
-    });
+    await withFreshJoinCode((joinCode) =>
+      runTransaction(firestore, async (tx) => {
+        if ((await tx.get(joinCodeDoc(joinCode))).exists()) {
+          throw new JoinCodeTakenError();
+        }
+        tx.set(groupRef, {
+          name,
+          memberIds: [userId],
+          adminIds: [userId],
+          joinCode,
+          unavailabilityThreshold,
+        });
+        tx.set(joinCodeDoc(joinCode), { groupId: groupRef.id });
+        tx.set(
+          doc(firestore, 'users', userId),
+          { groupIds: arrayUnion(groupRef.id) },
+          { merge: true },
+        );
+      }),
+    );
     return groupRef.id;
   }
 
@@ -127,6 +140,13 @@ export class GroupService {
     if (!groupId) {
       throw new Error('Code invalide');
     }
+    const userGroupIds =
+      ((await getDocFromServer(doc(firestore, 'users', userId))).data()?.['groupIds'] as
+        string[] | undefined) ?? [];
+    // groupIds may still list groups the user was removed from: rejoining them adds nothing.
+    if (!userGroupIds.includes(groupId) && userGroupIds.length >= MAX_GROUPS_PER_USER) {
+      throw new Error(`Tu fais déjà partie de ${MAX_GROUPS_PER_USER} groupes, le maximum.`);
+    }
 
     const batch = writeBatch(firestore);
     batch.set(joinDoc(groupId, userId), { code: joinCode });
@@ -135,7 +155,7 @@ export class GroupService {
     try {
       await batch.commit();
     } catch (error) {
-      // A code replaced since: the lookup still answers, but the rules refuse it.
+      // A code replaced since the lookup, or a full group: the rules refuse the join.
       if (isPermissionDenied(error)) {
         throw new Error('Code invalide', { cause: error });
       }
@@ -187,7 +207,7 @@ export class GroupService {
         return 'kept';
       }
     }
-    await this.regenerateJoinCode(group);
+    await this.regenerateJoinCode(group.id);
     return 'replaced';
   }
 
@@ -225,18 +245,27 @@ export class GroupService {
     await batch.commit();
   }
 
-  /** Replaces the group's code: the old one stops working at once. */
-  async regenerateJoinCode(group: Group): Promise<string> {
-    return withFreshJoinCode(async (joinCode) => {
-      const batch = writeBatch(firestore);
-      batch.update(doc(firestore, 'groups', group.id), { joinCode });
-      batch.set(joinCodeDoc(joinCode), { groupId: group.id });
-      if (isValidJoinCode(group.joinCode)) {
-        batch.delete(joinCodeDoc(group.joinCode));
-      }
-      await batch.commit();
-      return joinCode;
-    });
+  /**
+   * Replaces the group's code: the old one stops working at once. The current code is
+   * read in the transaction (another admin may have changed it since the page loaded).
+   */
+  async regenerateJoinCode(groupId: string): Promise<string> {
+    const groupRef = doc(firestore, 'groups', groupId);
+    return withFreshJoinCode((joinCode) =>
+      runTransaction(firestore, async (tx) => {
+        const current = (await tx.get(groupRef)).data()?.['joinCode'] as string | undefined;
+        const currentRef = await ownedJoinCodeRef(groupId, current, (ref) => tx.get(ref));
+        if ((await tx.get(joinCodeDoc(joinCode))).exists()) {
+          throw new JoinCodeTakenError();
+        }
+        tx.update(groupRef, { joinCode });
+        tx.set(joinCodeDoc(joinCode), { groupId });
+        if (currentRef) {
+          tx.delete(currentRef);
+        }
+        return joinCode;
+      }),
+    );
   }
 
   /**
@@ -254,7 +283,10 @@ export class GroupService {
     return adminIds;
   }
 
-  /** Admin action: removes a member and erases their unavailabilities. */
+  /**
+   * Admin action: removes a member, then erases their unavailabilities.
+   * memberIds uses arrayRemove, so someone who joined since the page loaded stays.
+   */
   async removeMember(
     group: Group,
     userId: string,
@@ -264,34 +296,36 @@ export class GroupService {
     if (adminIds.length === 0) {
       throw new Error('Un groupe doit garder au moins un admin');
     }
-    await this.deleteUnavailabilities(group.id, userId);
     const batch = writeBatch(firestore);
-    batch.update(doc(firestore, 'groups', group.id), { memberIds, adminIds });
+    batch.update(doc(firestore, 'groups', group.id), {
+      memberIds: arrayRemove(userId),
+      ...adminIdsWithout(group, userId),
+    });
     batch.delete(joinDoc(group.id, userId));
     await batch.commit();
+    await this.deleteUnavailabilities(group.id, userId);
     return { memberIds, adminIds };
   }
 
   /**
-   * A member leaves the group: their unavailabilities are erased first,
-   * while they are still allowed to delete them. The last admin cannot leave.
+   * A member leaves the group, then their unavailabilities are erased (the rules let
+   * anyone delete their own, even after leaving). If leaving fails, nothing is lost.
+   * The last admin cannot leave.
    */
   async leaveGroup(group: Group, userId: string): Promise<void> {
-    const isAdmin = group.adminIds.includes(userId);
-    if (isAdmin && group.adminIds.length === 1) {
+    if (group.adminIds.includes(userId) && group.adminIds.length === 1) {
       throw new Error('Le dernier admin ne peut pas quitter le groupe');
     }
-    await this.deleteUnavailabilities(group.id, userId);
-
     const batch = writeBatch(firestore);
     batch.update(doc(firestore, 'groups', group.id), {
-      memberIds: group.memberIds.filter((id) => id !== userId),
+      memberIds: arrayRemove(userId),
       // Plain members only touch memberIds: that's all the security rules let them change.
-      ...(isAdmin ? { adminIds: group.adminIds.filter((id) => id !== userId) } : {}),
+      ...adminIdsWithout(group, userId),
     });
     batch.update(doc(firestore, 'users', userId), { groupIds: arrayRemove(group.id) });
     batch.delete(joinDoc(group.id, userId));
     await batch.commit();
+    await this.deleteUnavailabilities(group.id, userId);
   }
 
   /**
@@ -310,9 +344,14 @@ export class GroupService {
       ),
     );
 
+    const current = (await getDocFromServer(doc(firestore, 'groups', group.id))).data()?.[
+      'joinCode'
+    ] as string | undefined;
+    const codeRef = await ownedJoinCodeRef(group.id, current, (ref) => getDocFromServer(ref));
+
     const batch = writeBatch(firestore);
-    if (isValidJoinCode(group.joinCode)) {
-      batch.delete(joinCodeDoc(group.joinCode));
+    if (codeRef) {
+      batch.delete(codeRef);
     }
     if (group.banner === CUSTOM_BANNER) {
       batch.delete(bannerDoc(group.id));
@@ -358,17 +397,44 @@ async function deleteInBatches(refs: DocumentReference[]): Promise<void> {
   }
 }
 
-/** Runs a write with a new code, trying another one if the rules refuse it (code taken). */
+/** Runs a write with a new code, drawing another one only when the code is taken. */
 async function withFreshJoinCode<T>(write: (joinCode: string) => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await write(generateJoinCode());
     } catch (error) {
-      if (!isPermissionDenied(error) || attempt >= JOIN_CODE_ATTEMPTS) {
+      if (!(error instanceof JoinCodeTakenError) || attempt >= JOIN_CODE_ATTEMPTS) {
         throw error;
       }
     }
   }
+}
+
+/**
+ * The lookup document of the group's current code, if it points to this group.
+ * Older groups may share a code already registered by another group: that document
+ * belongs to the other group and must be left alone (the rules refuse to delete it).
+ */
+async function ownedJoinCodeRef(
+  groupId: string,
+  code: string | undefined,
+  read: (ref: DocumentReference) => Promise<{ data(): DocumentData | undefined }>,
+): Promise<DocumentReference | null> {
+  if (!code || !isValidJoinCode(code)) {
+    return null;
+  }
+  const ref = joinCodeDoc(code);
+  return (await read(ref)).data()?.['groupId'] === groupId ? ref : null;
+}
+
+/**
+ * adminIds without this user, written in full (older groups have no adminIds stored,
+ * see setAdmin), and only when the user is an admin.
+ */
+function adminIdsWithout(group: Group, userId: string): { adminIds?: string[] } {
+  return group.adminIds.includes(userId)
+    ? { adminIds: group.adminIds.filter((id) => id !== userId) }
+    : {};
 }
 
 function joinCodeDoc(code: string): DocumentReference {

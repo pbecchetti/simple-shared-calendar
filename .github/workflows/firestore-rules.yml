@@ -48,8 +48,8 @@ jobs:
 
       - name: Vérifier les règles (sans publier)
         if: github.event_name == 'pull_request'
-        run: npx --yes firebase-tools@16 deploy --only firestore:rules --dry-run --non-interactive
+        run: npx --yes firebase-tools@14 deploy --only firestore:rules --dry-run --non-interactive
 
       - name: Publier les règles
         if: github.event_name != 'pull_request'
-        run: npx --yes firebase-tools@16 deploy --only firestore:rules --non-interactive
+        run: npx --yes firebase-tools@14 deploy --only firestore:rules --non-interactive

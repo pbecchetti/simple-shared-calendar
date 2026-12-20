@@ -14,7 +14,9 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
   setDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 
@@ -311,5 +313,72 @@ describe('validation des indisponibilités', () => {
     await assertFails(
       create(as('eve'), '2027-03-14_eve', { userId: 'eve', dateStr: '2027-03-14' }),
     );
+  });
+});
+
+describe('corrections de la revue de code', () => {
+  it("quitter avec arrayRemove fonctionne même si quelqu'un a rejoint entre-temps", async () => {
+    await env.withSecurityRulesDisabled((c) =>
+      setDoc(
+        doc(c.firestore(), 'groups/g1'),
+        { memberIds: ['alice', 'bob', 'carol'] },
+        { merge: true },
+      ),
+    );
+    const db = as('bob');
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'groups/g1'), { memberIds: arrayRemove('bob') });
+    batch.delete(doc(db, 'groups/g1/joins/bob'));
+    await assertSucceeds(batch.commit());
+  });
+
+  it('un ancien membre lit et efface ses propres indisponibilités, pas celles des autres', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await setDoc(doc(db, 'groups/g1/unavailabilities/2027-01-05_bob'), {
+        userId: 'bob',
+        dateStr: '2027-01-05',
+      });
+      await setDoc(doc(db, 'groups/g1/unavailabilities/2027-01-05_alice'), {
+        userId: 'alice',
+        dateStr: '2027-01-05',
+      });
+      await setDoc(doc(db, 'groups/g1'), { memberIds: ['alice'] }, { merge: true });
+    });
+    const db = as('bob');
+    const own = query(collection(db, 'groups/g1/unavailabilities'), where('userId', '==', 'bob'));
+    await assertSucceeds(getDocs(own));
+    await assertSucceeds(deleteDoc(doc(db, 'groups/g1/unavailabilities/2027-01-05_bob')));
+    await assertFails(getDocs(collection(db, 'groups/g1/unavailabilities')));
+    await assertFails(deleteDoc(doc(db, 'groups/g1/unavailabilities/2027-01-05_alice')));
+  });
+
+  it('impossible de rejoindre un groupe de 500 membres', async () => {
+    const members = Array.from({ length: 500 }, (_, i) => `m${i}`);
+    await env.withSecurityRulesDisabled((c) =>
+      setDoc(
+        doc(c.firestore(), 'groups/g1'),
+        { memberIds: members, adminIds: ['m0'] },
+        { merge: true },
+      ),
+    );
+    await assertFails(join(as('eve'), 'eve', 'g1', 'ABC123'));
+  });
+
+  it("nouveau code quand l'ancien appartient à un autre groupe : on ne supprime pas l'ancien", async () => {
+    await env.withSecurityRulesDisabled((c) =>
+      setDoc(doc(c.firestore(), 'joinCodes/ABC123'), { groupId: 'autre' }),
+    );
+    const db = as('alice');
+    const withDelete = writeBatch(db);
+    withDelete.update(doc(db, 'groups/g1'), { joinCode: 'NEW555' });
+    withDelete.set(doc(db, 'joinCodes/NEW555'), { groupId: 'g1' });
+    withDelete.delete(doc(db, 'joinCodes/ABC123'));
+    await assertFails(withDelete.commit());
+
+    const withoutDelete = writeBatch(db);
+    withoutDelete.update(doc(db, 'groups/g1'), { joinCode: 'NEW555' });
+    withoutDelete.set(doc(db, 'joinCodes/NEW555'), { groupId: 'g1' });
+    await assertSucceeds(withoutDelete.commit());
   });
 });
