@@ -78,8 +78,8 @@ export class GroupSettingsComponent {
     const group = this.group();
     const name = this.name().trim();
     const threshold = Number(this.threshold());
-    if (!group || !name || !(threshold >= 1)) {
-      this.error.set('Indique un nom et un seuil d’au moins 1.');
+    if (!group || !name || !(threshold >= 1 && threshold <= 1000)) {
+      this.error.set('Indique un nom et un seuil entre 1 et 1000.');
       return;
     }
     await this.run(async () => {

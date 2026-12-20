@@ -211,6 +211,14 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 | Code tapé (`joins`)             | Admins du groupe                                             | Chacun écrit le sien ; supprimé par soi-même ou un admin.                                                                                                                                                                                                                                                                                                                          |
 | Indisponibilités                | Membres du groupe                                            | Chacun ajoute ou supprime uniquement les siennes, et seulement s'il est membre. Un admin peut aussi supprimer celles des autres (retrait d'un membre, suppression du groupe).                                                                                                                                                                                                      |
 
+> Les règles **valident aussi les données** écrites :
+>
+> - profil : nom de 100 caractères maximum, e-mail identique à celui du compte connecté (personne ne peut se faire passer pour quelqu'un d'autre dans une liste de membres), photo venant uniquement de Google ou Facebook, aucun champ inconnu ;
+> - groupe : nom de 1 à 100 caractères, seuil entre 1 et 1000, code de 12 lettres ou chiffres maximum, aucun champ inconnu ;
+> - indisponibilité : un seul document par membre et par jour (`AAAA-MM-JJ_userId`), avec seulement `userId` et `dateStr`.
+>
+> Seuls les champs modifiés sont vérifiés : une valeur enregistrée avant ces règles ne bloque pas les écritures suivantes.
+
 > Les règles sont testées dans l'émulateur Firestore ([`rules-tests/`](rules-tests/firestore.rules.test.mjs), `npm run test:rules`) : profils et groupes impossibles à lister, groupe illisible pour un non-membre, impossible de rejoindre sans le bon code, etc.
 >
 > Les groupes créés avant la collection `joinCodes` y sont ajoutés automatiquement la première fois qu'un de leurs admins ouvre l'application. D'ici là, leur code ne fonctionne pas.
@@ -284,6 +292,9 @@ Le site est hébergé sur Netlify, configuré par [`netlify.toml`](netlify.toml)
 
 - Netlify lance `npm run build` (Node 22) et publie `dist/simple-shared-calendar/browser`. L'application tourne entièrement dans le navigateur (pas de rendu côté serveur), ce qui évite le module Angular de Netlify prévu pour le rendu serveur.
 - Toutes les adresses de l'application renvoient vers `index.html`, pour qu'un lien direct ou un rechargement fonctionne.
+- En-têtes de sécurité sur toutes les pages : le site ne peut pas être affiché dans le cadre d'un autre site (`X-Frame-Options`), pas d'interprétation de type de fichier (`nosniff`), `Referrer-Policy`, `Permissions-Policy` (ni caméra, ni micro, ni position) et HTTPS imposé (`Strict-Transport-Security`).
+- La politique de contenu (`Content-Security-Policy`) est en mode **rapport seulement** : un écart s'affiche dans la console du navigateur, mais rien n'est bloqué. Si la console reste propre après connexion (Google, lien e-mail) et navigation, on pourra la rendre obligatoire en renommant l'en-tête `Content-Security-Policy-Report-Only` en `Content-Security-Policy`.
+- Pour que cette politique soit possible, le build n'insère pas le CSS critique dans la page (`inlineCritical: false` dans `angular.json`) : Angular ajoutait sinon un attribut `onload` qu'une politique stricte bloquerait.
 - Chaque merge sur `main` met le site à jour, et chaque PR a sa propre adresse de prévisualisation.
 - L'adresse du site doit figurer dans Firebase, Authentication → Settings → **Authorized domains**, sinon la connexion est refusée. Idem pour un futur nom de domaine.
 - Les règles Firestore ne sont pas déployées par Netlify, mais par GitHub Actions (voir ci-dessous).

@@ -19,14 +19,15 @@ export class CreateGroupComponent {
   error = signal('');
 
   async createGroup(): Promise<void> {
-    if (!this.name.trim() || this.threshold < 1) {
-      this.error.set('Indique un nom et un seuil d’au moins 1.');
+    const threshold = Number(this.threshold);
+    if (!this.name.trim() || !(threshold >= 1 && threshold <= 1000)) {
+      this.error.set('Indique un nom et un seuil entre 1 et 1000.');
       return;
     }
     this.error.set('');
     this.submitting.set(true);
     try {
-      const groupId = await this.store.createGroup(this.name.trim(), this.threshold);
+      const groupId = await this.store.createGroup(this.name.trim(), threshold);
       await this.router.navigate(['/group', groupId]);
     } catch (error) {
       console.error('createGroup failed', error);
