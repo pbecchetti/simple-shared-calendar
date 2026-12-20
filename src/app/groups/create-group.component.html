@@ -7,7 +7,13 @@
 <form (ngSubmit)="createGroup()" class="card max-w-2xl space-y-8 p-5 sm:p-8">
   <label class="block">
     <span class="label-caps">Nom du groupe</span>
-    <input name="name" [(ngModel)]="name" placeholder="Vacances d’été" class="field" />
+    <input
+      name="name"
+      [(ngModel)]="name"
+      maxlength="100"
+      placeholder="Vacances d’été"
+      class="field"
+    />
   </label>
 
   <label class="block">
@@ -19,6 +25,7 @@
       name="threshold"
       type="number"
       min="1"
+      max="1000"
       [(ngModel)]="threshold"
       class="field w-24 font-serif text-3xl"
     />

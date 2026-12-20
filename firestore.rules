@@ -28,10 +28,45 @@ service cloud.firestore {
       return /databases/$(database)/documents/groups/$(groupId);
     }
 
+    // Fields written (all of them on create, only the changed ones on update), so a
+    // value stored before these checks existed does not block later writes.
+    function writtenKeys() {
+      return resource == null
+        ? request.resource.data.keys()
+        : request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    // Profile fields. The e-mail is the account's own, so nobody can pose as someone
+    // else in a member list; the photo can only come from the sign-in providers.
+    function validProfile(data, keys) {
+      return keys.hasOnly(['name', 'email', 'photoURL', 'photoHidden', 'groupIds']) &&
+        (!('name' in keys) || data.name is string && data.name.size() <= 100) &&
+        (!('email' in keys) || data.email == request.auth.token.get('email', '')) &&
+        (!('photoURL' in keys) || data.photoURL == null ||
+          data.photoURL is string && data.photoURL.size() <= 1000 &&
+          data.photoURL.matches('https://[a-z0-9.-]+[.](googleusercontent[.]com|facebook[.]com|fbsbx[.]com|fbcdn[.]net)/.*')) &&
+        (!('photoHidden' in keys) || data.photoHidden is bool) &&
+        (!('groupIds' in keys) || data.groupIds is list && data.groupIds.size() <= 200);
+    }
+
+    // Group fields, checked the same way.
+    function validGroup(data, keys) {
+      return keys.hasOnly(['name', 'joinCode', 'unavailabilityThreshold', 'memberIds', 'adminIds', 'banner']) &&
+        (!('name' in keys) || data.name is string && data.name.size() > 0 && data.name.size() <= 100) &&
+        (!('joinCode' in keys) || data.joinCode is string && data.joinCode.matches('[A-Z0-9]{1,12}')) &&
+        (!('unavailabilityThreshold' in keys) || data.unavailabilityThreshold is number &&
+          data.unavailabilityThreshold >= 1 && data.unavailabilityThreshold <= 1000) &&
+        (!('memberIds' in keys) || data.memberIds is list && data.memberIds.size() <= 500) &&
+        (!('adminIds' in keys) || data.adminIds is list && data.adminIds.size() <= 500) &&
+        (!('banner' in keys) || data.banner is string && data.banner.size() <= 40);
+    }
+
     // Profiles are read one by one (members of a group); they cannot be listed.
     match /users/{userId} {
       allow get: if isSignedIn();
-      allow write: if isSignedIn() && request.auth.uid == userId;
+      allow create, update: if isSignedIn() && request.auth.uid == userId &&
+        validProfile(request.resource.data, writtenKeys());
+      allow delete: if isSignedIn() && request.auth.uid == userId;
     }
 
     // Invitation codes: code -> group id. Only someone who already knows a code can
@@ -54,7 +89,9 @@ service cloud.firestore {
       // The creator is the only member and the only admin.
       allow create: if isSignedIn() &&
         request.resource.data.memberIds == [request.auth.uid] &&
-        request.resource.data.adminIds == [request.auth.uid];
+        request.resource.data.adminIds == [request.auth.uid] &&
+        request.resource.data.name is string &&
+        validGroup(request.resource.data, writtenKeys());
 
       // Admins can change the group, as long as every admin stays a member
       // and at least one admin remains.
@@ -62,6 +99,7 @@ service cloud.firestore {
       // code through their joins document written in the same batch (joining),
       // or, if they are not admin, remove themselves from it (leaving the group).
       allow update: if isAdminOf(resource.data) &&
+          validGroup(request.resource.data, writtenKeys()) &&
           adminsOf(request.resource.data).size() > 0 &&
           request.resource.data.memberIds.hasAll(adminsOf(request.resource.data))
         || isSignedIn() &&
@@ -103,7 +141,13 @@ service cloud.firestore {
 
       match /unavailabilities/{docId} {
         allow read: if isMember(groupId);
-        allow create: if isMember(groupId) && request.auth.uid == request.resource.data.userId;
+        // One document per member and day, named after both: {date}_{userId}.
+        allow create: if isMember(groupId) &&
+          request.resource.data.keys().hasOnly(['userId', 'dateStr']) &&
+          request.resource.data.userId == request.auth.uid &&
+          request.resource.data.dateStr is string &&
+          request.resource.data.dateStr.matches('20[0-9]{2}-[01][0-9]-[0-3][0-9]') &&
+          docId == request.resource.data.dateStr + '_' + request.auth.uid;
         // Members delete their own; admins may delete anyone's (removing a member, deleting the group).
         allow delete: if isMember(groupId) &&
           (request.auth.uid == resource.data.userId || isAdmin(groupId));

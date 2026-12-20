@@ -214,3 +214,102 @@ describe('quitter, retirer, supprimer', () => {
     await assertFails(deleteDoc(doc(as('bob'), 'groups/g1')));
   });
 });
+
+describe('validation des profils', () => {
+  const withEmail = (uid, email) => env.authenticatedContext(uid, { email }).firestore();
+
+  it("l'e-mail est celui du compte connecté", async () => {
+    const db = withEmail('alice', 'alice@example.com');
+    await assertSucceeds(
+      setDoc(doc(db, 'users/alice'), { email: 'alice@example.com' }, { merge: true }),
+    );
+    await assertFails(
+      setDoc(doc(db, 'users/alice'), { email: 'bob@example.com' }, { merge: true }),
+    );
+  });
+
+  it('la photo vient de Google ou Facebook uniquement', async () => {
+    const db = as('alice');
+    const set = (photoURL) => setDoc(doc(db, 'users/alice'), { photoURL }, { merge: true });
+    await assertSucceeds(set('https://lh3.googleusercontent.com/a/abc=s256-c'));
+    await assertSucceeds(set('https://graph.facebook.com/123/picture?type=large'));
+    await assertSucceeds(set(null));
+    await assertFails(set('https://tracker.example.com/pixel.png'));
+    await assertFails(set('https://evil.com/x.googleusercontent.com/a'));
+    await assertFails(set('javascript:alert(1)'));
+  });
+
+  it('le nom est limité à 100 caractères', async () => {
+    const db = as('alice');
+    await assertSucceeds(
+      setDoc(doc(db, 'users/alice'), { name: 'A'.repeat(100) }, { merge: true }),
+    );
+    await assertFails(setDoc(doc(db, 'users/alice'), { name: 'A'.repeat(101) }, { merge: true }));
+  });
+
+  it('aucun champ inconnu ne peut être ajouté', async () => {
+    await assertFails(setDoc(doc(as('alice'), 'users/alice'), { role: 'admin' }, { merge: true }));
+  });
+
+  it('une première connexion crée le profil', async () => {
+    const db = withEmail('carol', 'carol@example.com');
+    await assertSucceeds(
+      setDoc(doc(db, 'users/carol'), {
+        name: 'Carol',
+        email: 'carol@example.com',
+        photoURL: null,
+        photoHidden: false,
+      }),
+    );
+  });
+});
+
+describe('validation des groupes', () => {
+  const update = (data) => setDoc(doc(as('alice'), 'groups/g1'), data, { merge: true });
+
+  it('un admin modifie les réglages dans les limites', async () => {
+    await assertSucceeds(
+      update({ name: 'Nouveau nom', unavailabilityThreshold: 3, banner: 'sport' }),
+    );
+  });
+
+  it('refuse un nom vide ou trop long, un seuil hors limites, un champ inconnu', async () => {
+    await assertFails(update({ name: '' }));
+    await assertFails(update({ name: 'G'.repeat(101) }));
+    await assertFails(update({ unavailabilityThreshold: 0 }));
+    await assertFails(update({ unavailabilityThreshold: 'beaucoup' }));
+    await assertFails(update({ secret: true }));
+  });
+});
+
+describe('validation des indisponibilités', () => {
+  const create = (db, id, data) => setDoc(doc(db, `groups/g1/unavailabilities/${id}`), data);
+
+  it('un membre marque un jour, au bon format', async () => {
+    await assertSucceeds(
+      create(as('bob'), '2027-03-14_bob', { userId: 'bob', dateStr: '2027-03-14' }),
+    );
+  });
+
+  it('refuse un mauvais identifiant, une date invalide ou un champ en trop', async () => {
+    const db = as('bob');
+    await assertFails(create(db, 'nimportequoi', { userId: 'bob', dateStr: '2027-03-14' }));
+    await assertFails(create(db, 'demain_bob', { userId: 'bob', dateStr: 'demain' }));
+    await assertFails(
+      create(db, '2027-03-14_bob', {
+        userId: 'bob',
+        dateStr: '2027-03-14',
+        note: 'x'.repeat(5000),
+      }),
+    );
+  });
+
+  it("refuse de marquer un jour pour quelqu'un d'autre ou hors de ses groupes", async () => {
+    await assertFails(
+      create(as('bob'), '2027-03-14_alice', { userId: 'alice', dateStr: '2027-03-14' }),
+    );
+    await assertFails(
+      create(as('eve'), '2027-03-14_eve', { userId: 'eve', dateStr: '2027-03-14' }),
+    );
+  });
+});
