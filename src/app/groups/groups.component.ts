@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { inviteLink } from '../core/invite';
 import { GroupStore } from '../core/services/group-store.service';
 import { Group, isGroupAdmin } from '../core/services/group.service';
 import { PageHeaderComponent } from '../layout/page-header.component';
@@ -23,10 +24,11 @@ export class GroupsComponent {
   }
   private copiedTimer?: ReturnType<typeof setTimeout>;
 
-  async copyCode(groupId: string, code: string): Promise<void> {
+  /** Copies the code, or with `link` the invite link that fills it in. */
+  async copyCode(groupId: string, code: string, link = false): Promise<void> {
     try {
-      await navigator.clipboard.writeText(code);
-      this.copiedId.set(groupId);
+      await navigator.clipboard.writeText(link ? inviteLink(code) : code);
+      this.copiedId.set(link ? `${groupId}:link` : groupId);
       clearTimeout(this.copiedTimer);
       this.copiedTimer = setTimeout(() => this.copiedId.set(null), 1500);
     } catch (error) {

@@ -39,7 +39,7 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 | Modifier son nom affiché (Mon profil)                                   |   ✅   |  ✅   |
 | Créer un nouveau groupe (on en devient admin)                           |   ✅   |  ✅   |
 | Rejoindre un groupe avec un code d'invitation                           |   ✅   |  ✅   |
-| Voir et copier le code d'invitation de ses groupes                      |   ✅   |  ✅   |
+| Voir et copier le code ou le lien d'invitation de ses groupes           |   ✅   |  ✅   |
 | Marquer ou démarquer ses jours d'indisponibilité                        |   ✅   |  ✅   |
 | Quitter un groupe (sauf le dernier admin)                               |   ✅   |  ✅   |
 | Supprimer son compte (Mon profil)                                       |   ✅   |  ✅   |
@@ -64,6 +64,8 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 
 - La personne qui crée un groupe en est le **premier membre et le premier admin**.
 - Chaque groupe a un **code d'invitation** de 6 caractères, tiré au hasard. Toute personne connectée qui a ce code peut rejoindre le groupe. Sans le code actuel, impossible de rejoindre, même en connaissant l'adresse du groupe.
+- On peut aussi partager un **lien d'invitation** (`/groups/join?code=ABC123`) : il ouvre « Rejoindre un groupe » avec le code déjà rempli. Les boutons **Lien** (accueil) et **Copier le lien** / **Partager…** (Gérer le groupe, Partager sur téléphone) le fournissent.
+- Si la personne n'est pas connectée, elle passe par la page de connexion puis revient sur le lien, y compris avec la connexion par lien e-mail. Seules les adresses du site sont acceptées comme retour (pas de redirection vers un autre site).
 - Seul un admin peut **supprimer** un groupe. Il doit taper le nom du groupe pour confirmer. Le groupe et toutes les indisponibilités de ses membres sont effacés définitivement.
 
 ### Admins
@@ -148,17 +150,17 @@ Le menu à gauche est présent sur toutes les pages, sauf la page de connexion. 
 
 Sur téléphone (écran de moins de 768 px), le menu est replié : le bouton ☰ en haut à gauche l'ouvre par-dessus la page. Il se referme en choisissant une page, en touchant à côté ou avec Échap. Le calendrier se resserre pour tenir sur 7 colonnes étroites.
 
-| Adresse                    | Page                         | Accès                                                                     |
-| -------------------------- | ---------------------------- | ------------------------------------------------------------------------- |
-| `/signin`                  | Connexion                    | Tout le monde                                                             |
-| `/confidentialite`         | Politique de confidentialité | Tout le monde, sans connexion (liens sur la connexion et dans Mon profil) |
-| `/suppression-des-donnees` | Suppression des données      | Tout le monde, sans connexion (liens sur la connexion et dans Mon profil) |
-| `/groups`                  | Accueil : mes groupes        | Connecté                                                                  |
-| `/groups/new`              | Créer un groupe              | Connecté                                                                  |
-| `/groups/join`             | Rejoindre un groupe          | Connecté                                                                  |
-| `/group/:id`               | Calendrier du groupe         | Membre du groupe (vue Groupe : admins)                                    |
-| `/group/:id/settings`      | Gérer le groupe              | Admin du groupe (bouton sur le calendrier)                                |
-| `/profile`                 | Mon profil                   | Connecté (avatar ou lien dans le menu)                                    |
+| Adresse                    | Page                                               | Accès                                                                     |
+| -------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------- |
+| `/signin`                  | Connexion                                          | Tout le monde                                                             |
+| `/confidentialite`         | Politique de confidentialité                       | Tout le monde, sans connexion (liens sur la connexion et dans Mon profil) |
+| `/suppression-des-donnees` | Suppression des données                            | Tout le monde, sans connexion (liens sur la connexion et dans Mon profil) |
+| `/groups`                  | Accueil : mes groupes                              | Connecté                                                                  |
+| `/groups/new`              | Créer un groupe                                    | Connecté                                                                  |
+| `/groups/join`             | Rejoindre un groupe (`?code=` pré-remplit le code) | Connecté                                                                  |
+| `/group/:id`               | Calendrier du groupe                               | Membre du groupe (vue Groupe : admins)                                    |
+| `/group/:id/settings`      | Gérer le groupe                                    | Admin du groupe (bouton sur le calendrier)                                |
+| `/profile`                 | Mon profil                                         | Connecté (avatar ou lien dans le menu)                                    |
 
 Une personne non connectée est redirigée vers `/signin`.
 

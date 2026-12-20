@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { CUSTOM_BANNER, PRESET_BANNERS, presetBannerSrc, resizeBanner } from '../core/banners';
+import { inviteLink } from '../core/invite';
 import { GroupStore } from '../core/services/group-store.service';
 import { Group, GroupService, isGroupAdmin } from '../core/services/group.service';
 import { UserProfile, UserService } from '../core/services/user.service';
@@ -31,6 +32,13 @@ export class GroupSettingsComponent {
   protected savingSettings = signal(false);
   protected settingsSaved = signal(false);
   protected codeCopied = signal(false);
+  protected linkCopied = signal(false);
+  /** Phones offer their share sheet (WhatsApp, SMS…); computers copy the link. */
+  protected readonly canShare = typeof navigator !== 'undefined' && 'share' in navigator;
+  protected inviteUrl = computed(() => {
+    const code = this.group()?.joinCode;
+    return code ? inviteLink(code) : '';
+  });
 
   protected readonly presets = PRESET_BANNERS.map((banner) => ({
     ...banner,
@@ -97,6 +105,39 @@ export class GroupSettingsComponent {
         this.savingSettings.set(false);
       }
     }, 'Impossible d’enregistrer les réglages.');
+  }
+
+  async copyLink(): Promise<void> {
+    const url = this.inviteUrl();
+    if (!url) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      this.linkCopied.set(true);
+      setTimeout(() => this.linkCopied.set(false), 1500);
+    } catch (error) {
+      console.error('copy failed', error);
+    }
+  }
+
+  async shareLink(): Promise<void> {
+    const url = this.inviteUrl();
+    if (!url) {
+      return;
+    }
+    try {
+      await navigator.share({
+        title: this.group()?.name,
+        text: `Rejoins « ${this.group()?.name} » sur notre calendrier partagé`,
+        url,
+      });
+    } catch (error) {
+      // Closing the share sheet is not an error.
+      if ((error as DOMException).name !== 'AbortError') {
+        console.error('share failed', error);
+      }
+    }
   }
 
   async copyCode(): Promise<void> {

@@ -16,6 +16,7 @@ import {
   user,
 } from '@angular/fire/auth';
 import { FormsModule } from '@angular/forms';
+import { safeRedirect } from '../core/invite';
 
 type ProviderId = 'google' | 'facebook' | 'email';
 
@@ -57,6 +58,10 @@ export class Signin {
   /** Arriving right after deleting the account, from Mon profil. */
   protected readonly accountDeleted =
     inject(ActivatedRoute).snapshot.queryParamMap.get('compte') === 'supprime';
+  /** Page to open once signed in (an invite link opened while signed out), or home. */
+  private readonly redirect = safeRedirect(
+    inject(ActivatedRoute).snapshot.queryParamMap.get('redirect'),
+  );
 
   email = signal('');
   emailStep = signal<EmailStep>('form');
@@ -71,7 +76,7 @@ export class Signin {
   constructor() {
     effect(() => {
       if (this.currentUser() && !this.busy()) {
-        void this.router.navigateByUrl('/');
+        void this.router.navigateByUrl(this.redirect);
       }
     });
 
@@ -101,7 +106,11 @@ export class Signin {
     this.busy.set('email');
     try {
       await sendSignInLinkToEmail(this.auth, email, {
-        url: `${window.location.origin}/signin`,
+        // The e-mail link comes back here, with the page to open afterwards.
+        url:
+          this.redirect === '/'
+            ? `${window.location.origin}/signin`
+            : `${window.location.origin}/signin?redirect=${encodeURIComponent(this.redirect)}`,
         handleCodeInApp: true,
       });
       window.localStorage.setItem(EMAIL_STORAGE_KEY, email);

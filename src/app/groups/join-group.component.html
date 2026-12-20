@@ -4,6 +4,12 @@
   subtitle="Saisis le code que l’on t’a partagé"
 />
 
+@if (invited) {
+  <p class="mb-4 max-w-2xl text-muted">
+    Tu as été invité dans un groupe : le code est déjà rempli, il ne reste qu’à rejoindre.
+  </p>
+}
+
 <form (ngSubmit)="joinGroup()" class="card max-w-2xl space-y-8 p-5 sm:p-8">
   <label class="block">
     <span class="label-caps">Code d'invitation</span>
