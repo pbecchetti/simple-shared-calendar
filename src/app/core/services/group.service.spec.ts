@@ -1,4 +1,26 @@
-import { GroupService, groupsNeedingAnotherAdmin, isGroupAdmin, toGroup } from './group.service';
+import {
+  generateJoinCode,
+  GroupService,
+  groupsNeedingAnotherAdmin,
+  isGroupAdmin,
+  isValidJoinCode,
+  toGroup,
+} from './group.service';
+
+describe('join codes', () => {
+  it('are 6 capital letters or digits', () => {
+    for (let i = 0; i < 50; i++) {
+      expect(generateJoinCode()).toMatch(/^[A-Z0-9]{6}$/);
+    }
+  });
+
+  it('refuse anything that could reach another document path', () => {
+    expect(isValidJoinCode('ABC123')).toBe(true);
+    expect(isValidJoinCode('')).toBe(false);
+    expect(isValidJoinCode('ABC/12')).toBe(false);
+    expect(isValidJoinCode('abc123')).toBe(false);
+  });
+});
 
 describe('groupsNeedingAnotherAdmin', () => {
   const soleAdminWithOthers = toGroup('g1', { memberIds: ['a', 'b'], adminIds: ['a'] });

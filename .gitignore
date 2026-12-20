@@ -36,6 +36,7 @@ yarn-error.log
 /coverage
 /libpeerconnection.log
 testem.log
+firestore-debug.log
 /typings
 __screenshots__/
 
