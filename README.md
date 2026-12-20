@@ -42,6 +42,7 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 | Voir et copier le code d'invitation de ses groupes                      |   ✅   |  ✅   |
 | Marquer ou démarquer ses jours d'indisponibilité                        |   ✅   |  ✅   |
 | Quitter un groupe (sauf le dernier admin)                               |   ✅   |  ✅   |
+| Supprimer son compte (Mon profil)                                       |   ✅   |  ✅   |
 | Voir la vue groupe : indispos de chacun, jours bloqués, détail par jour |        |  ✅   |
 | Renommer le groupe                                                      |        |  ✅   |
 | Modifier le seuil d'indisponibilité                                     |        |  ✅   |
@@ -129,6 +130,14 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 - La **photo** est celle du compte Google (pas de photo avec le lien par e-mail : les initiales s'affichent). Elle est mise à jour à chaque connexion. Dans **Mon profil**, on peut choisir d'afficher ses initiales à la place (« Utiliser mes initiales »), puis revenir à sa photo.
 - Sans photo, ou si elle ne se charge pas, les initiales s'affichent dans un rond de couleur (toujours la même couleur pour un même nom).
 - La photo apparaît dans le menu et dans la liste des membres des réglages du groupe.
+
+### Suppression du compte
+
+- Dans **Mon profil → Supprimer mon compte**, après avoir tapé « supprimer » pour confirmer.
+- L'application quitte tous les groupes (les indisponibilités sont effacées), supprime les groupes dont on est le seul membre, efface la fiche `users/{id}`, puis supprime le compte de connexion Firebase. On arrive ensuite sur la page de connexion avec un message de confirmation.
+- Si l'on est le **seul admin** d'un groupe qui a d'autres membres, le bouton est désactivé : il faut d'abord nommer un autre admin ou supprimer le groupe. Ces groupes sont listés avec un lien vers leurs réglages.
+- Firebase n'accepte de supprimer un compte que si la dernière connexion date de moins de 5 minutes. Sinon, un compte Google confirme dans une fenêtre Google, et un compte à lien e-mail doit se reconnecter puis recommencer.
+- Les règles Firestore n'ont pas changé : elles permettaient déjà de quitter un groupe, d'effacer ses indisponibilités et sa propre fiche.
 
 ---
 
