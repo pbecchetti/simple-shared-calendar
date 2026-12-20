@@ -1,14 +1,14 @@
 name: Règles Firestore
 
-# Publishes firestore.rules to Firebase when it changes on main.
-# On a pull request, only checks that the rules compile (dry run).
+# Tests the rules in the Firestore emulator, then publishes them to Firebase
+# when they change on main. On a pull request, only checks that they compile (dry run).
 on:
   push:
     branches: [main]
-    paths: [firestore.rules, firebase.json, .github/workflows/firestore-rules.yml]
+    paths: [firestore.rules, firebase.json, rules-tests/**, .github/workflows/firestore-rules.yml]
   pull_request:
     branches: [main]
-    paths: [firestore.rules, firebase.json, .github/workflows/firestore-rules.yml]
+    paths: [firestore.rules, firebase.json, rules-tests/**, .github/workflows/firestore-rules.yml]
   workflow_dispatch:
 
 concurrency:
@@ -27,6 +27,19 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: 'npm'
+
+      - name: Installer Java (émulateur Firestore)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Tester les règles dans l'émulateur
+        run: npm run test:rules
 
       - name: Connexion au projet Google Cloud
         uses: google-github-actions/auth@v2

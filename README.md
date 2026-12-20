@@ -63,7 +63,7 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 ### Groupes
 
 - La personne qui crée un groupe en est le **premier membre et le premier admin**.
-- Chaque groupe a un **code d'invitation** de 6 caractères. Toute personne connectée qui a ce code peut rejoindre le groupe.
+- Chaque groupe a un **code d'invitation** de 6 caractères, tiré au hasard. Toute personne connectée qui a ce code peut rejoindre le groupe. Sans le code actuel, impossible de rejoindre, même en connaissant l'adresse du groupe.
 - Seul un admin peut **supprimer** un groupe. Il doit taper le nom du groupe pour confirmer. Le groupe et toutes les indisponibilités de ses membres sont effacés définitivement.
 
 ### Admins
@@ -183,6 +183,12 @@ groups/{groupId}
   adminIds                 admins (absent sur les anciens groupes)
   banner                   bannière choisie (id de la liste, ou "custom" pour une image envoyée)
 
+joinCodes/{code}
+  groupId     groupe auquel mène ce code (permet de rejoindre sans pouvoir lister les groupes)
+
+groups/{groupId}/joins/{userId}
+  code        code tapé pour rejoindre, vérifié par les règles
+
 groups/{groupId}/banner/image
   image       image envoyée, en JPEG (data URL)
   updatedAt   date d'envoi
@@ -196,12 +202,18 @@ groups/{groupId}/unavailabilities/{date_userId}
 
 Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérifie aussi ces droits à l'écran, mais **ce sont ces règles qui protègent réellement les données**.
 
-| Donnée             | Lecture                  | Écriture                                                                                                                                                                                                                                                                                                                                            |
-| ------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Profil utilisateur | Toute personne connectée | Uniquement soi-même                                                                                                                                                                                                                                                                                                                                 |
-| Groupe             | Toute personne connectée | **Création** : on doit en être le seul membre et le seul admin.<br>**Modification** : un admin peut tout changer, s'il reste au moins un admin et que chaque admin est membre. Les autres peuvent seulement s'ajouter eux-mêmes aux membres (rejoindre), ou s'en retirer s'ils ne sont pas admin (quitter).<br>**Suppression** : admins uniquement. |
-| Image de bannière  | Membres du groupe        | Admins uniquement : une image JPEG de 700 000 caractères maximum.                                                                                                                                                                                                                                                                                   |
-| Indisponibilités   | Membres du groupe        | Chacun ajoute ou supprime uniquement les siennes, et seulement s'il est membre. Un admin peut aussi supprimer celles des autres (retrait d'un membre, suppression du groupe).                                                                                                                                                                       |
+| Donnée                          | Lecture                                                      | Écriture                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Profil utilisateur              | Toute personne connectée, une fiche à la fois (pas de liste) | Uniquement soi-même                                                                                                                                                                                                                                                                                                                                                                |
+| Groupe                          | Membres du groupe (pas de liste)                             | **Création** : on doit en être le seul membre et le seul admin.<br>**Modification** : un admin peut tout changer, s'il reste au moins un admin et que chaque admin est membre. Les autres peuvent seulement s'ajouter eux-mêmes aux membres (rejoindre, avec le code actuel du groupe), ou s'en retirer s'ils ne sont pas admin (quitter).<br>**Suppression** : admins uniquement. |
+| Image de bannière               | Membres du groupe                                            | Admins uniquement : une image JPEG de 700 000 caractères maximum.                                                                                                                                                                                                                                                                                                                  |
+| Code d'invitation (`joinCodes`) | Toute personne connectée qui connaît le code (pas de liste)  | Créé par un admin du groupe, uniquement pour le code actuel du groupe ; jamais modifié ; supprimé par un admin.                                                                                                                                                                                                                                                                    |
+| Code tapé (`joins`)             | Admins du groupe                                             | Chacun écrit le sien ; supprimé par soi-même ou un admin.                                                                                                                                                                                                                                                                                                                          |
+| Indisponibilités                | Membres du groupe                                            | Chacun ajoute ou supprime uniquement les siennes, et seulement s'il est membre. Un admin peut aussi supprimer celles des autres (retrait d'un membre, suppression du groupe).                                                                                                                                                                                                      |
+
+> Les règles sont testées dans l'émulateur Firestore ([`rules-tests/`](rules-tests/firestore.rules.test.mjs), `npm run test:rules`) : profils et groupes impossibles à lister, groupe illisible pour un non-membre, impossible de rejoindre sans le bon code, etc.
+>
+> Les groupes créés avant la collection `joinCodes` y sont ajoutés automatiquement la première fois qu'un de leurs admins ouvre l'application. D'ici là, leur code ne fonctionne pas.
 
 > Les règles sont **publiées automatiquement** par GitHub Actions quand `firestore.rules` change sur `main` (voir [Publication des règles Firestore](#publication-des-règles-firestore)). Inutile de les copier dans la console.
 
@@ -257,13 +269,14 @@ Si les modifications n'apparaissent pas dans le navigateur, relance le serveur a
 
 ### Commandes utiles
 
-| Commande               | Rôle                             |
-| ---------------------- | -------------------------------- |
-| `npm run build`        | Build de production dans `dist/` |
-| `npm test`             | Tests unitaires (Vitest)         |
-| `npm run lint`         | Lint (ESLint)                    |
-| `npm run format`       | Formate le code (Prettier)       |
-| `npm run format:check` | Vérifie le formatage             |
+| Commande               | Rôle                                                         |
+| ---------------------- | ------------------------------------------------------------ |
+| `npm run build`        | Build de production dans `dist/`                             |
+| `npm test`             | Tests unitaires (Vitest)                                     |
+| `npm run lint`         | Lint (ESLint)                                                |
+| `npm run format`       | Formate le code (Prettier)                                   |
+| `npm run format:check` | Vérifie le formatage                                         |
+| `npm run test:rules`   | Teste les règles Firestore dans l'émulateur (Java 21 requis) |
 
 ### Mise en ligne (Netlify)
 
@@ -283,6 +296,7 @@ Le site est hébergé sur Netlify, configuré par [`netlify.toml`](netlify.toml)
 
 [`.github/workflows/firestore-rules.yml`](.github/workflows/firestore-rules.yml) publie `firestore.rules` sur le projet Firebase (défini dans [`.firebaserc`](.firebaserc) et [`firebase.json`](firebase.json)) :
 
+- à chaque fois : tests des règles dans l'émulateur Firestore ; s'ils échouent, rien n'est publié ;
 - sur une PR qui modifie les règles : vérification qu'elles compilent, sans rien publier ;
 - après un merge sur `main` qui modifie les règles : publication ;
 - à la demande : onglet Actions → « Règles Firestore » → **Run workflow**.

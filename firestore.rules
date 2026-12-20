@@ -24,13 +24,32 @@ service cloud.firestore {
       return isAdminOf(get(/databases/$(database)/documents/groups/$(groupId)).data);
     }
 
+    function groupPath(groupId) {
+      return /databases/$(database)/documents/groups/$(groupId);
+    }
+
+    // Profiles are read one by one (members of a group); they cannot be listed.
     match /users/{userId} {
-      allow read: if isSignedIn();
+      allow get: if isSignedIn();
       allow write: if isSignedIn() && request.auth.uid == userId;
     }
 
+    // Invitation codes: code -> group id. Only someone who already knows a code can
+    // look it up; codes cannot be listed. Each code is written by an admin of its group.
+    match /joinCodes/{code} {
+      allow get: if isSignedIn();
+      allow create: if isSignedIn() &&
+        request.resource.data.keys().hasOnly(['groupId']) &&
+        request.resource.data.groupId is string &&
+        getAfter(groupPath(request.resource.data.groupId)).data.joinCode == code &&
+        isAdminOf(getAfter(groupPath(request.resource.data.groupId)).data);
+      // A code that was never stored (groups created before this collection) deletes as a no-op.
+      allow delete: if resource == null || isAdmin(resource.data.groupId);
+    }
+
     match /groups/{groupId} {
-      allow read: if isSignedIn();
+      // Only members read a group (its members, its code). Groups cannot be listed.
+      allow get: if isSignedIn() && request.auth.uid in resource.data.memberIds;
 
       // The creator is the only member and the only admin.
       allow create: if isSignedIn() &&
@@ -39,7 +58,8 @@ service cloud.firestore {
 
       // Admins can change the group, as long as every admin stays a member
       // and at least one admin remains.
-      // Anyone else may only add themselves to memberIds (joining with the code)
+      // Anyone else may only add themselves to memberIds, proving they know the current
+      // code through their joins document written in the same batch (joining),
       // or, if they are not admin, remove themselves from it (leaving the group).
       allow update: if isAdminOf(resource.data) &&
           adminsOf(request.resource.data).size() > 0 &&
@@ -48,13 +68,26 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds']) &&
           request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
           request.resource.data.memberIds.removeAll(resource.data.memberIds)
-            .hasOnly([request.auth.uid])
+            .hasOnly([request.auth.uid]) &&
+          getAfter(/databases/$(database)/documents/groups/$(groupId)/joins/$(request.auth.uid))
+            .data.code == resource.data.joinCode
         || isSignedIn() &&
           !(request.auth.uid in adminsOf(resource.data)) &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds']) &&
           request.resource.data.memberIds == resource.data.memberIds.removeAll([request.auth.uid]);
 
       allow delete: if isAdminOf(resource.data);
+
+      // The code a user typed to join. The group update above checks it against the
+      // current code: an old code, or a guessed group id, is not enough.
+      match /joins/{userId} {
+        allow create, update: if isSignedIn() && request.auth.uid == userId &&
+          request.resource.data.keys().hasOnly(['code']) &&
+          request.resource.data.code is string &&
+          request.resource.data.code.size() <= 20;
+        allow list: if isAdmin(groupId);
+        allow delete: if isSignedIn() && (request.auth.uid == userId || isAdmin(groupId));
+      }
 
       // Banner image uploaded by an admin: a JPEG data URL, kept small.
       match /banner/{docId} {

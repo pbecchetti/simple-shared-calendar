@@ -10,7 +10,8 @@
     "test:ci": "ng test",
     "lint": "ng lint",
     "format": "prettier --write \"src/**/*.{ts,html,scss}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,html,scss}\""
+    "format:check": "prettier --check \"src/**/*.{ts,html,scss}\"",
+    "test:rules": "npx --yes firebase-tools@14 emulators:exec --only firestore --project demo-simple-shared-calendar \"node --test rules-tests/firestore.rules.test.mjs\""
   },
   "private": true,
   "packageManager": "npm@10.9.7",
@@ -32,6 +33,7 @@
     "@angular/cli": "^21.2.9",
     "@angular/compiler-cli": "^21.2.0",
     "@eslint/js": "^10.0.1",
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@tailwindcss/postcss": "^4.1.12",
     "@types/node": "^20.17.19",
     "angular-eslint": "21.4.0",

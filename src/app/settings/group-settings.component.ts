@@ -181,7 +181,7 @@ export class GroupSettingsComponent {
     }
     this.confirming.set(null);
     await this.run(async () => {
-      const joinCode = await this.groupService.regenerateJoinCode(group.id);
+      const joinCode = await this.groupService.regenerateJoinCode(group);
       this.group.set({ ...group, joinCode });
       await this.store.reload();
     }, 'Impossible de générer un nouveau code.');

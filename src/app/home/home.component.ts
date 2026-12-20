@@ -146,17 +146,24 @@ export class HomeComponent {
       this.selectedMode.set('mine');
       this.selectedDate.set(null);
       this.bannerSrc.set(null);
-      this.groupService.getGroup(groupId).then((group) => {
-        this.group.set(group);
-        this.groupService
-          .getBannerSrc(group)
-          .then((src) => {
-            if (this.group()?.id === group.id) {
-              this.bannerSrc.set(src);
-            }
-          })
-          .catch((error: unknown) => console.error('banner load failed', error));
-      });
+      this.groupService
+        .getGroup(groupId)
+        .then((group) => {
+          this.group.set(group);
+          this.groupService
+            .getBannerSrc(group)
+            .then((src) => {
+              if (this.group()?.id === group.id) {
+                this.bannerSrc.set(src);
+              }
+            })
+            .catch((error: unknown) => console.error('banner load failed', error));
+        })
+        .catch((error: unknown) => {
+          // Not a member (or the group no longer exists): only members can read a group.
+          console.error('group load failed', error);
+          void this.router.navigateByUrl('/groups');
+        });
     });
 
     // Admins: member names, loaded once per group.

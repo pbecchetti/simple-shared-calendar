@@ -6,11 +6,13 @@ import {
   doc,
   DocumentData,
   DocumentReference,
+  FirestoreError,
   getDocFromServer,
   getDocsFromServer,
   query,
-  updateDoc,
   serverTimestamp,
+  setDoc,
+  updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
@@ -62,8 +64,24 @@ export function groupsNeedingAnotherAdmin(groups: Group[], userId: string): Grou
 /** Firestore accepts at most 500 writes per batch. */
 const BATCH_LIMIT = 450;
 
-function generateJoinCode(): string {
-  return Math.random().toString(36).slice(2, 8).toUpperCase();
+const JOIN_CODE_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+
+/** A 6-character invitation code, drawn from the browser's secure random generator. */
+export function generateJoinCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  return Array.from(bytes, (byte) => JOIN_CODE_CHARS[byte % JOIN_CODE_CHARS.length]).join('');
+}
+
+/** Codes are document ids: only letters and digits, so a typed value can't reach another path. */
+export function isValidJoinCode(code: string): boolean {
+  return /^[A-Z0-9]{1,12}$/.test(code);
+}
+
+/** A new code may already be taken: the rules then refuse the write, and another code is tried. */
+const JOIN_CODE_ATTEMPTS = 3;
+
+function isPermissionDenied(error: unknown): boolean {
+  return error instanceof FirestoreError && error.code === 'permission-denied';
 }
 
 @Injectable({
@@ -76,40 +94,54 @@ export class GroupService {
     unavailabilityThreshold: number,
   ): Promise<string> {
     const groupRef = doc(collection(firestore, 'groups'));
-    const batch = writeBatch(firestore);
-    batch.set(groupRef, {
-      name,
-      memberIds: [userId],
-      adminIds: [userId],
-      joinCode: generateJoinCode(),
-      unavailabilityThreshold,
+    await withFreshJoinCode(async (joinCode) => {
+      const batch = writeBatch(firestore);
+      batch.set(groupRef, {
+        name,
+        memberIds: [userId],
+        adminIds: [userId],
+        joinCode,
+        unavailabilityThreshold,
+      });
+      batch.set(joinCodeDoc(joinCode), { groupId: groupRef.id });
+      batch.set(
+        doc(firestore, 'users', userId),
+        { groupIds: arrayUnion(groupRef.id) },
+        { merge: true },
+      );
+      await batch.commit();
     });
-    batch.set(
-      doc(firestore, 'users', userId),
-      { groupIds: arrayUnion(groupRef.id) },
-      { merge: true },
-    );
-    await batch.commit();
     return groupRef.id;
   }
 
+  /**
+   * Looks the code up, then joins in one batch: the joins document carries the code,
+   * which the security rules compare with the group's current code.
+   */
   async joinGroup(joinCode: string, userId: string): Promise<string> {
-    const q = query(collection(firestore, 'groups'), where('joinCode', '==', joinCode));
-    const snapshot = await getDocsFromServer(q);
-    const groupDoc = snapshot.docs[0];
-    if (!groupDoc) {
+    if (!isValidJoinCode(joinCode)) {
+      throw new Error('Code invalide');
+    }
+    const groupId = (await getDocFromServer(joinCodeDoc(joinCode))).data()?.['groupId'] as
+      string | undefined;
+    if (!groupId) {
       throw new Error('Code invalide');
     }
 
     const batch = writeBatch(firestore);
-    batch.update(groupDoc.ref, { memberIds: arrayUnion(userId) });
-    batch.set(
-      doc(firestore, 'users', userId),
-      { groupIds: arrayUnion(groupDoc.id) },
-      { merge: true },
-    );
-    await batch.commit();
-    return groupDoc.id;
+    batch.set(joinDoc(groupId, userId), { code: joinCode });
+    batch.update(doc(firestore, 'groups', groupId), { memberIds: arrayUnion(userId) });
+    batch.set(doc(firestore, 'users', userId), { groupIds: arrayUnion(groupId) }, { merge: true });
+    try {
+      await batch.commit();
+    } catch (error) {
+      // A code replaced since: the lookup still answers, but the rules refuse it.
+      if (isPermissionDenied(error)) {
+        throw new Error('Code invalide', { cause: error });
+      }
+      throw error;
+    }
+    return groupId;
   }
 
   async getGroup(groupId: string): Promise<Group> {
@@ -121,15 +153,42 @@ export class GroupService {
     const userSnap = await getDocFromServer(doc(firestore, 'users', userId));
     const groupIds = (userSnap.data()?.['groupIds'] as string[]) ?? [];
 
+    // An admin may have removed the user, or deleted the group: their own groupIds
+    // can't be updated by someone else. Those groups can no longer be read (only
+    // members read a group), so they are left out here.
     const groups = await Promise.all(
       groupIds.map(async (id) => {
-        const snap = await getDocFromServer(doc(firestore, 'groups', id));
-        return toGroup(id, snap.data());
+        try {
+          const snap = await getDocFromServer(doc(firestore, 'groups', id));
+          return snap.exists() ? toGroup(id, snap.data()) : null;
+        } catch (error) {
+          if (isPermissionDenied(error)) {
+            return null;
+          }
+          throw error;
+        }
       }),
     );
-    // An admin may have removed the user: their own groupIds can't be updated by
-    // someone else, so groups they no longer belong to are filtered out here.
-    return groups.filter((group) => group.memberIds.includes(userId));
+    return groups.filter((group): group is Group => !!group?.memberIds.includes(userId));
+  }
+
+  /**
+   * Groups created before the joinCodes collection: an admin stores their code there,
+   * so it keeps working. A code already used by another group is replaced.
+   */
+  async ensureJoinCode(group: Group): Promise<'kept' | 'replaced'> {
+    if (isValidJoinCode(group.joinCode)) {
+      const stored = (await getDocFromServer(joinCodeDoc(group.joinCode))).data();
+      if (stored?.['groupId'] === group.id) {
+        return 'kept';
+      }
+      if (!stored) {
+        await setDoc(joinCodeDoc(group.joinCode), { groupId: group.id });
+        return 'kept';
+      }
+    }
+    await this.regenerateJoinCode(group);
+    return 'replaced';
   }
 
   async updateSettings(
@@ -166,10 +225,18 @@ export class GroupService {
     await batch.commit();
   }
 
-  async regenerateJoinCode(groupId: string): Promise<string> {
-    const joinCode = generateJoinCode();
-    await updateDoc(doc(firestore, 'groups', groupId), { joinCode });
-    return joinCode;
+  /** Replaces the group's code: the old one stops working at once. */
+  async regenerateJoinCode(group: Group): Promise<string> {
+    return withFreshJoinCode(async (joinCode) => {
+      const batch = writeBatch(firestore);
+      batch.update(doc(firestore, 'groups', group.id), { joinCode });
+      batch.set(joinCodeDoc(joinCode), { groupId: group.id });
+      if (isValidJoinCode(group.joinCode)) {
+        batch.delete(joinCodeDoc(group.joinCode));
+      }
+      await batch.commit();
+      return joinCode;
+    });
   }
 
   /**
@@ -198,7 +265,10 @@ export class GroupService {
       throw new Error('Un groupe doit garder au moins un admin');
     }
     await this.deleteUnavailabilities(group.id, userId);
-    await updateDoc(doc(firestore, 'groups', group.id), { memberIds, adminIds });
+    const batch = writeBatch(firestore);
+    batch.update(doc(firestore, 'groups', group.id), { memberIds, adminIds });
+    batch.delete(joinDoc(group.id, userId));
+    await batch.commit();
     return { memberIds, adminIds };
   }
 
@@ -220,6 +290,7 @@ export class GroupService {
       ...(isAdmin ? { adminIds: group.adminIds.filter((id) => id !== userId) } : {}),
     });
     batch.update(doc(firestore, 'users', userId), { groupIds: arrayRemove(group.id) });
+    batch.delete(joinDoc(group.id, userId));
     await batch.commit();
   }
 
@@ -233,8 +304,16 @@ export class GroupService {
       throw new Error('Seul un admin peut supprimer le groupe');
     }
     await this.deleteUnavailabilities(group.id);
+    await deleteInBatches(
+      (await getDocsFromServer(collection(firestore, 'groups', group.id, 'joins'))).docs.map(
+        (d) => d.ref,
+      ),
+    );
 
     const batch = writeBatch(firestore);
+    if (isValidJoinCode(group.joinCode)) {
+      batch.delete(joinCodeDoc(group.joinCode));
+    }
     if (group.banner === CUSTOM_BANNER) {
       batch.delete(bannerDoc(group.id));
     }
@@ -267,13 +346,38 @@ export class GroupService {
     const snapshot = await getDocsFromServer(
       userId ? query(unavailabilities, where('userId', '==', userId)) : unavailabilities,
     );
-    const refs: DocumentReference[] = snapshot.docs.map((d) => d.ref);
-    for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
-      const batch = writeBatch(firestore);
-      refs.slice(i, i + BATCH_LIMIT).forEach((ref) => batch.delete(ref));
-      await batch.commit();
+    await deleteInBatches(snapshot.docs.map((d) => d.ref));
+  }
+}
+
+async function deleteInBatches(refs: DocumentReference[]): Promise<void> {
+  for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
+    const batch = writeBatch(firestore);
+    refs.slice(i, i + BATCH_LIMIT).forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
+}
+
+/** Runs a write with a new code, trying another one if the rules refuse it (code taken). */
+async function withFreshJoinCode<T>(write: (joinCode: string) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await write(generateJoinCode());
+    } catch (error) {
+      if (!isPermissionDenied(error) || attempt >= JOIN_CODE_ATTEMPTS) {
+        throw error;
+      }
     }
   }
+}
+
+function joinCodeDoc(code: string): DocumentReference {
+  return doc(firestore, 'joinCodes', code);
+}
+
+/** The code a member typed to join: the rules check it when they add themselves. */
+function joinDoc(groupId: string, userId: string): DocumentReference {
+  return doc(firestore, 'groups', groupId, 'joins', userId);
 }
 
 /** The uploaded banner lives in its own document, so loading a group stays light. */

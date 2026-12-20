@@ -8,7 +8,7 @@ import {
   User,
   user,
 } from '@angular/fire/auth';
-import { Group, GroupService, groupsNeedingAnotherAdmin } from './group.service';
+import { Group, GroupService, groupsNeedingAnotherAdmin, isGroupAdmin } from './group.service';
 import { largerPhoto, UserService } from './user.service';
 
 /** Firebase only deletes an account signed in recently (5 minutes); keep a margin. */
@@ -107,7 +107,12 @@ export class GroupStore {
     this.loading.set(true);
     try {
       this.loadError.set('');
-      this.groups.set(await this.groupService.getUserGroups(uid));
+      const groups = await this.groupService.getUserGroups(uid);
+      this.groups.set(groups);
+      void this.storeJoinCodes(
+        uid,
+        groups.filter((group) => isGroupAdmin(group, uid)),
+      );
     } catch (error) {
       console.error('loadGroups failed', error);
       this.loadError.set(`Impossible de charger vos groupes : ${(error as Error).message}`);
@@ -167,6 +172,21 @@ export class GroupStore {
       console.error('ensureUserDoc failed', error);
     }
     await this.reload();
+  }
+
+  /** Older groups: their admins store the invitation code where joining looks it up. */
+  private async storeJoinCodes(uid: string, adminGroups: Group[]): Promise<void> {
+    let replaced = false;
+    for (const group of adminGroups) {
+      try {
+        replaced = (await this.groupService.ensureJoinCode(group)) === 'replaced' || replaced;
+      } catch (error) {
+        console.error('ensureJoinCode failed', group.id, error);
+      }
+    }
+    if (replaced) {
+      this.groups.set(await this.groupService.getUserGroups(uid));
+    }
   }
 
   private requireUid(): string {
