@@ -4,6 +4,7 @@ import { filter } from 'rxjs';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Auth, signOut } from '@angular/fire/auth';
 import { GroupStore } from '../core/services/group-store.service';
+import { PwaService } from '../core/services/pwa.service';
 import { AvatarComponent } from './avatar.component';
 
 @Component({
@@ -17,6 +18,7 @@ export class ShellComponent {
   private auth = inject(Auth);
   private router = inject(Router);
   protected store = inject(GroupStore);
+  protected pwa = inject(PwaService);
 
   /** Mobile only: the menu slides in over the page. */
   protected menuOpen = signal(false);

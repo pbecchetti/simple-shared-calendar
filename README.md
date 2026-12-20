@@ -142,6 +142,14 @@ Un admin est toujours aussi membre du groupe. Sur la page d'accueil, un badge **
 - Firebase n'accepte de supprimer un compte que si la dernière connexion date de moins de 5 minutes. Sinon, un compte Google confirme dans une fenêtre Google, et un compte à lien e-mail doit se reconnecter puis recommencer.
 - Les règles Firestore n'ont pas changé : elles permettaient déjà de quitter un groupe, d'effacer ses indisponibilités et sa propre fiche.
 
+### Appli installable
+
+- Le site s'installe comme une appli (PWA) : icône sur l'écran d'accueil, ouverture sans barre d'adresse.
+- **Android et ordinateur** (Chrome, Edge) : bouton **Installer l'appli** dans le menu et dans **Mon profil**, qui ouvre la fenêtre d'installation du navigateur.
+- **iPhone** : Safari n'a pas de bouton d'installation ; **Mon profil** explique la marche à suivre (Partager → Sur l'écran d'accueil → Ajouter).
+- Les fichiers de l'appli sont gardés en cache par un service worker : elle s'ouvre vite, même sans réseau (les données, elles, demandent une connexion).
+- Quand une nouvelle version est en ligne, un bandeau « Une nouvelle version de l'appli est disponible » propose de **Recharger**.
+
 ---
 
 ## Pages de l'application
@@ -242,6 +250,7 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 **Prochaines étapes envisagées**
 
 - Relier un nom de domaine (OVH) au site Netlify.
+- Publier l'appli sur l'App Store et Google Play avec Capacitor (après le choix du nom et du domaine).
 - Envoyer sa propre photo de profil (Firebase Storage).
 
 ---
@@ -267,6 +276,13 @@ Les règles sont dans [`firestore.rules`](firestore.rules). L'application vérif
 
 - `public/favicon.svg` : icône de l'onglet (calendrier recadré sur fond arrondi), avec `public/favicon.ico` (16, 32 et 48 px) pour les anciens navigateurs.
 - `public/apple-touch-icon.png` (180 px), `public/icon-192.png` et `public/icon-512.png` : icônes pour l'ajout à l'écran d'accueil (iPhone et Android), déclarées dans `public/manifest.webmanifest`.
+
+### Appli installable (PWA)
+
+- Service worker Angular (`@angular/service-worker`), activé seulement dans le build de production : `serviceWorker` dans `angular.json`, configuration dans [`ngsw-config.json`](ngsw-config.json) (fichiers de l'appli téléchargés d'avance, images à la demande). Les requêtes Firebase ne passent pas par le cache.
+- [`pwa.service.ts`](src/app/core/services/pwa.service.ts) : installation (`beforeinstallprompt`, détection de l'iPhone et du mode appli) et mises à jour (`SwUpdate`).
+- Netlify sert `ngsw-worker.js` et `ngsw.json` sans cache (`no-cache`), sinon les mises à jour n'arriveraient jamais ; seuls les fichiers à empreinte (`main-*.js`, `chunk-*.js`, `styles-*.css`) sont gardés un an.
+- `ng serve` n'active pas le service worker : pour le tester, servir le dossier `dist/` après `npm run build`.
 
 ### Lancer le projet
 

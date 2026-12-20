@@ -64,6 +64,36 @@
   </div>
 </form>
 
+<section id="appli" class="card mt-6 max-w-2xl p-5 sm:p-8">
+  <h2 class="label-caps mb-3">L’appli sur ton téléphone</h2>
+  @if (pwa.installed()) {
+    <p class="text-sm text-muted">
+      L’appli est installée : tu l’as ouverte depuis ton écran d’accueil.
+    </p>
+  } @else if (pwa.canInstall()) {
+    <p class="text-sm text-muted">
+      Ajoute le calendrier à ton écran d’accueil : il s’ouvre comme une appli, sans barre d’adresse.
+    </p>
+    <button type="button" (click)="pwa.install()" class="btn-primary mt-4">
+      Installer l’appli
+    </button>
+  } @else if (pwa.ios) {
+    <p class="text-sm text-muted">Sur iPhone, l’appli s’installe depuis Safari :</p>
+    <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm">
+      <li>
+        touche le bouton <strong class="font-medium">Partager</strong> (le carré avec une flèche) ;
+      </li>
+      <li>choisis <strong class="font-medium">Sur l’écran d’accueil</strong> ;</li>
+      <li>touche <strong class="font-medium">Ajouter</strong>.</li>
+    </ol>
+  } @else {
+    <p class="text-sm text-muted">
+      Ouvre ce site sur ton téléphone (Chrome sur Android, Safari sur iPhone) pour l’ajouter à ton
+      écran d’accueil, comme une appli.
+    </p>
+  }
+</section>
+
 <section class="card mt-6 max-w-2xl p-5 sm:p-8">
   <h2 class="label-caps mb-3">Tes données</h2>
   <p class="text-sm text-muted">
